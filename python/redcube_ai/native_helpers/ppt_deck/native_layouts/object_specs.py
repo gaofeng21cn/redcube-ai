@@ -13,6 +13,7 @@ from redcube_ai.native_helpers.ppt_deck.native_layouts.style import (
     ai_shape_fill,
     ai_shape_line,
     ai_shape_line_end,
+    normalize_valign,
 )
 from redcube_ai.native_helpers.ppt_deck.native_layouts.text_metrics import (
     ai_shape_font_size,
@@ -118,6 +119,8 @@ def native_shape_manifest_record(shape_spec: dict) -> dict:
         'text': text,
         'font_size': ai_shape_font_size(shape_spec, role) if text else 0,
         'margin_in': margin_inches(shape_spec) if text else 0,
+        'align': safe_text(shape_spec.get('align'), 'left'),
+        'valign': normalize_valign(shape_spec),
         'fill': (
             ai_shape_fill(shape_spec, text=text)
             if kind not in {'line', 'connector', 'picture', 'chart', 'table', 'metric_grid'}
@@ -131,8 +134,9 @@ def native_shape_manifest_record(shape_spec: dict) -> dict:
         'python_pptx_materialized': True,
         'hyperlinks': planned_hyperlinks(shape_spec),
     }
-    if kind == 'connector':
+    if kind in {'line', 'connector'}:
         record.update({
+            'connector_shape': safe_text(shape_spec.get('connector_shape') or shape_spec.get('connectorShape'), 'straight').lower(),
             'from_shape_id': safe_text(shape_spec.get('from_shape_id') or shape_spec.get('from')),
             'to_shape_id': safe_text(shape_spec.get('to_shape_id') or shape_spec.get('to')),
             'head_end': ai_shape_line_end(shape_spec, end='head'),

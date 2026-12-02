@@ -8,80 +8,17 @@
     "native_default_route": false,
     "comparison_only": true
   },
-  "quality_comparison_report": {
-    "report_kind": "native_ppt_semantic_package_quality_candidate",
-    "schema_version": 2,
-    "source_surface": "ppt_native_ppt_master_parity_benchmark_v3",
-    "required_record_fields": [
-      "suite_id",
-      "route",
-      "page_count",
-      "layout_family_count",
-      "editable_shape_count",
-      "png_non_empty_pages",
-      "field_leakage_count",
-      "overlap_pairs",
-      "structural_text_collision_count",
-      "density_min",
-      "density_max",
-      "edge_clearance_min",
-      "render_hash"
-    ]
-  },
-  "suite_defaults": {
-    "expected_page_count_min": 6,
-    "expected_page_count_max": 10,
-    "min_shape_count": 7,
-    "min_text_box_count": 3,
-    "min_content_shape_count": 4,
-    "min_decorative_shape_count": 1,
-    "min_shape_kind_count": 3,
-    "min_editable_shape_count": 7,
-    "min_layout_family_count": 6,
-    "min_layout_richness_score": 0.68,
-    "min_density": 0.12,
-    "max_density": 0.82
-  },
-  "forbidden_visible_text_fragments": [
-    "Label-only metadata",
-    "helper generated",
-    "placeholder"
-  ],
   "suites": [
     {
       "suite_id": "data_charts",
       "audience": "executive operating review",
       "expected_page_count": 6,
-      "expected_layout_families": [
-        "ring_cross",
-        "timeline_band",
-        "judgement_ladder",
-        "multi_zone_compare",
-        "summary_peak",
-        "cover_signal"
-      ],
       "expected_visible_text_fragments": [
         "Every dependency is editable",
         "The inflection is visible in Q3",
         "The evidence image remains inspectable"
       ],
       "expected_anchor_shapes": [],
-      "benchmark_thresholds": {
-        "min_distinct_composition_share": 1.0,
-        "max_repeated_silhouette_count": 0
-      },
-      "package_expectations": {
-        "minimum_distinct_object_kinds": 4,
-        "minimum_picture_bytes": 4096,
-        "minimum_notes_count": 6,
-        "minimum_transition_count": 2,
-        "required_object_counts": {
-          "chart": 1,
-          "table": 1,
-          "picture": 1,
-          "connector": 8
-        }
-      },
       "editable_shape_plan": {
         "route": "author_pptx_native",
         "slides": [

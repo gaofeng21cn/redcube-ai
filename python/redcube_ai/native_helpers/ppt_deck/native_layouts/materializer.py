@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from redcube_ai.native_helpers.ppt_deck.native_layouts.common import native_ai_design_shapes, safe_list, safe_text
+from redcube_ai.native_helpers.ppt_deck.native_layouts.common import native_ai_design_shapes, safe_text
 from redcube_ai.native_helpers.ppt_deck.native_layouts.materializer_readback import _bind_manifest_to_package
 from redcube_ai.native_helpers.ppt_deck.native_layouts.object_specs import native_shape_manifest_record
 from redcube_ai.native_helpers.ppt_deck.native_layouts.pptx_writer import (
@@ -55,7 +55,6 @@ def build_deck(
         ]
         manifest_slides.append({
             'slide_id': slide_id,
-            '_deck_layout_rhythm': slide_data.get('_deck_layout_rhythm') if isinstance(slide_data.get('_deck_layout_rhythm'), dict) else {},
             'title': slide_title(slide_data, index),
             'layout_family': layout_family(slide_data),
             'layout_writer': 'python_pptx_materializer',
@@ -82,17 +81,12 @@ def build_deck(
             'checks': quality['checks'],
             'metrics': quality['metrics'],
             'issues': quality['issues'],
-            'shape_plan_quality_debt': [
-                *safe_list(slide_data.get('_plan_quality_debt')),
-                *failures,
-            ],
+            'shape_plan_quality_debt': failures,
             'repaired': slide_id in repaired_slide_ids,
         })
     qa_failures = manifest_qa_failures(manifest_slides)
     if not allow_quality_debt:
         fail_closed_on_manifest_qa(manifest_slides)
-    for slide in manifest_slides:
-        slide.pop('_deck_layout_rhythm', None)
     materializer_gate = materialize_native_pptx(
         slides,
         output_pptx,

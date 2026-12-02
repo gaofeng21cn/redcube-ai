@@ -1,6 +1,7 @@
 import {
   test,
   assert,
+  runReviewWithBrokenAssets,
   runReviewWithOverflowingBlock,
   runReviewWithUnframedHeader,
   runReviewWithOverflowingChildGroup,
@@ -33,4 +34,12 @@ test('shared screenshot review blocks surfaced parent groups whose child cards s
   assert.equal(payload.slide_reviews[0].issues.includes('block_content_overflow_detected'), true);
   assert.equal(Array.isArray(payload.slide_reviews[0].metrics.block_content_failures), true);
   assert.equal(payload.slide_reviews[0].metrics.block_content_failures.length > 0, true);
+});
+
+test('shared screenshot review blocks broken image and font resources', () => {
+  const { status, slide_reviews: [slide] } = runReviewWithBrokenAssets();
+  assert.equal(status, 'block');
+  assert.deepEqual(slide.issues, ['missing_media', 'missing_fonts']);
+  assert.match(slide.metrics.missing_media[0].source, /missing\.png$/);
+  assert.equal(slide.metrics.missing_fonts[0].family, 'Missing Slide Font');
 });

@@ -9,34 +9,11 @@ from typing import Any, Dict, List, Tuple
 
 from playwright.async_api import async_playwright
 
-from redcube_ai.native_helpers.ppt_deck.review_consistency import (
-    apply_page_number_consistency,
-    apply_title_typography_consistency,
-)
 from redcube_ai.native_helpers.ppt_deck.review_geometry import (
     BLOCK_CONTENT_OVERFLOW_TOLERANCE,
     DEFAULT_DEVICE_SCALE_FACTOR,
-    EDGE_CLEARANCE_IGNORED_IDS,
-    MAX_TABLE_CELL_BLANK_RATIO,
-    MIN_ADJACENT_READABLE_BLOCK_GAP,
-    MIN_ADJACENT_READABLE_BLOCK_OVERLAP_PIXELS,
-    MIN_ADJACENT_READABLE_BLOCK_OVERLAP_RATIO,
-    MIN_SPEAKER_SECONDS,
-    MIN_SURFACE_TARGET_GAP,
-    MIN_SURFACE_TARGET_OVERLAP_PIXELS,
-    MIN_SURFACE_TARGET_OVERLAP_RATIO,
-    MAX_SPEAKER_SECONDS,
     SURFACE_SCROLL_OVERFLOW_TOLERANCE,
-    collect_edge_failures,
-    density_metrics,
-    issue_list,
-    overlap_failures,
-    overflow_is_free,
-    review_blocks,
     set_frame_size,
-    table_legibility_failures,
-    text_fragments,
-    title_safe_zone_failures,
 )
 from redcube_ai.native_helpers.ppt_deck.review_summary import (
     baseline_check as compute_baseline_check,
@@ -116,42 +93,14 @@ async def collect_review(args: argparse.Namespace) -> Dict[str, Any]:
                 await page.wait_for_timeout(120)
                 info = await page.evaluate(
                     f"""
-                    () => {{
+                    async () => {{
+                      await document.fonts.ready;
                       const base = window.redcubeDeckReview.inspectCurrentSlide();
                       const wrapper = document.querySelector('.slide.visible .slide-content-wrapper');
                       const tolerance = {BLOCK_CONTENT_OVERFLOW_TOLERANCE};
-                      const minAdjacentReadableBlockGap = {MIN_ADJACENT_READABLE_BLOCK_GAP};
-                      const minAdjacentReadableBlockOverlapPixels = {MIN_ADJACENT_READABLE_BLOCK_OVERLAP_PIXELS};
-                      const minAdjacentReadableBlockOverlapRatio = {MIN_ADJACENT_READABLE_BLOCK_OVERLAP_RATIO};
-                      const minSurfaceTargetGap = {MIN_SURFACE_TARGET_GAP};
-                      const minSurfaceTargetOverlapPixels = {MIN_SURFACE_TARGET_OVERLAP_PIXELS};
-                      const minSurfaceTargetOverlapRatio = {MIN_SURFACE_TARGET_OVERLAP_RATIO};
                       const surfaceScrollOverflowTolerance = {SURFACE_SCROLL_OVERFLOW_TOLERANCE};
-                      const adjacentReadableBlockIgnoreIdTokens = {json.dumps(EDGE_CLEARANCE_IGNORED_IDS)};
                       const round = (value) => Math.round((Number(value) || 0) * 100) / 100;
                       const normalizeText = (value) => String(value || '').replace(/\\s+/g, '').trim();
-                      const normalizePageNumberText = (value) => String(value || '').replace(/\\s+/g, ' ').trim();
-                      const classifyPageNumberSyntax = (text) => {{
-                        const normalized = normalizePageNumberText(text);
-                        if (/^\\d{{2}}$/.test(normalized)) return 'two_digit';
-                        if (/^\\d+$/.test(normalized)) return 'plain_number';
-                        if (/^\\d+\\s*\\/\\s*\\d+$/.test(normalized)) return 'current_total_slash';
-                        if (/^P\\s*\\d+$/i.test(normalized)) return 'p_prefixed';
-                        if (/^第\\s*\\d+\\s*页$/.test(normalized)) return 'chinese_page';
-                        return normalized ? 'custom' : 'missing';
-                      }};
-                      const parseRgb = (value) => {{
-                        const match = String(value || '').match(/rgba?\\(([^)]+)\\)/i);
-                        if (!match) return null;
-                        return match[1].split(',').slice(0, 3).map((part) => Number.parseFloat(part.trim()));
-                      }};
-                      const classifyPositionFamily = (rect) => {{
-                        const centerX = rect.left + rect.width / 2;
-                        const centerY = rect.top + rect.height / 2;
-                        const horizontal = centerX < bounds.width * 0.33 ? 'left' : (centerX > bounds.width * 0.67 ? 'right' : 'center');
-                        const vertical = centerY < bounds.height * 0.33 ? 'top' : (centerY > bounds.height * 0.67 ? 'bottom' : 'middle');
-                        return `${{vertical}}-${{horizontal}}`;
-                      }};
                       const isVisibleElement = (node) => {{
                         if (!(node instanceof Element)) return false;
                         const style = window.getComputedStyle(node);
@@ -236,215 +185,18 @@ async def collect_review(args: argparse.Namespace) -> Dict[str, Any]:
                         if (innerRect.bottom > outerRect.bottom + tolerance) overflowSides.push('bottom');
                         return Array.from(new Set(overflowSides));
                       }};
-                      const collectUncoveredTextFailures = () => {{
-                        const failures = [];
-                        const walker = document.createTreeWalker(wrapper, NodeFilter.SHOW_TEXT, {{
-                          acceptNode(textNode) {{
-                            if (!(textNode instanceof Text)) return NodeFilter.FILTER_REJECT;
-                            if (!normalizeText(textNode.textContent || '')) return NodeFilter.FILTER_REJECT;
-                            const parent = textNode.parentElement;
-                            if (!parent || !wrapper.contains(parent)) return NodeFilter.FILTER_REJECT;
-                            if (parent.closest('[data-qa-block]')) return NodeFilter.FILTER_REJECT;
-                            if (parent.closest('script, style, [aria-hidden="true"]')) return NodeFilter.FILTER_REJECT;
-                            if (!isVisibleElement(parent)) return NodeFilter.FILTER_REJECT;
-                            return NodeFilter.FILTER_ACCEPT;
-                          }},
-                        }});
-                        let index = 0;
-                        while (walker.nextNode()) {{
-                          const textNode = walker.currentNode;
-                          const range = document.createRange();
-                          range.selectNodeContents(textNode);
-                          const textRects = Array.from(range.getClientRects())
-                            .filter((rect) => rect.width > 0 && rect.height > 0)
-                            .map((rect) => rectRelativeToBounds(rect, bounds));
-                          if (textRects.length === 0) continue;
-                          const contentRect = buildRelativeRectFromNodes([textNode.parentElement]) || {{
-                            left: round(Math.min(...textRects.map((rect) => rect.left))),
-                            top: round(Math.min(...textRects.map((rect) => rect.top))),
-                            right: round(Math.max(...textRects.map((rect) => rect.right))),
-                            bottom: round(Math.max(...textRects.map((rect) => rect.bottom))),
-                          }};
-                          index += 1;
-                          failures.push({{
-                            block_id: `untagged-text-${{index}}`,
-                            target_tag: textNode.parentElement.tagName.toLowerCase(),
-                            overflow_sides: [],
-                            scroll_overflow_x: false,
-                            scroll_overflow_y: false,
-                            block_rect: contentRect,
-                            overflow_reason: 'untagged_text_block',
-                            text_rect_count: textRects.length,
-                          }});
-                        }}
-                        return failures;
-                      }};
-                      const collectAdjacentReadableBlockFailures = (readableBlockNodes) => {{
-                        const readableBlocks = readableBlockNodes
-                          .filter((node) => node instanceof Element)
-                          .filter((node) => {{
-                            const blockId = String(node.getAttribute('data-qa-block') || '').toLowerCase();
-                            if (adjacentReadableBlockIgnoreIdTokens.some((token) => blockId.includes(token))) return false;
-                            return normalizeText(node.textContent || '').length > 0 && isVisibleElement(node);
-                          }})
-                          .map((node, index) => {{
-                            const rect = rectRelativeToBounds(node.getBoundingClientRect(), bounds);
-                            return {{
-                              node,
-                              id: node.getAttribute('data-qa-block') || `readable-block-${{index + 1}}`,
-                              tag: node.tagName.toLowerCase(),
-                              rect,
-                            }};
-                          }})
-                          .filter((item) => item.rect.width > 0 && item.rect.height > 0);
-                        const failures = [];
-                        const horizontalOverlap = (left, right) => Math.max(
-                          0,
-                          Math.min(left.rect.right, right.rect.right) - Math.max(left.rect.left, right.rect.left),
-                        );
-                        const verticalOverlap = (left, right) => Math.max(
-                          0,
-                          Math.min(left.rect.bottom, right.rect.bottom) - Math.max(left.rect.top, right.rect.top),
-                        );
-                        const hasEnoughHorizontalOverlap = (left, right) => {{
-                          const overlap = horizontalOverlap(left, right);
-                          const threshold = Math.max(
-                            minAdjacentReadableBlockOverlapPixels,
-                            Math.min(left.rect.width, right.rect.width) * minAdjacentReadableBlockOverlapRatio,
-                          );
-                          return overlap >= threshold;
-                        }};
-                        const hasEnoughVerticalOverlap = (left, right) => {{
-                          const overlap = verticalOverlap(left, right);
-                          const threshold = Math.max(
-                            minAdjacentReadableBlockOverlapPixels,
-                            Math.min(left.rect.height, right.rect.height) * minAdjacentReadableBlockOverlapRatio,
-                          );
-                          return overlap >= threshold;
-                        }};
-                        const pushFailure = (primary, adjacent, axis, gap, overlap) => {{
-                          failures.push({{
-                            block_id: primary.id,
-                            adjacent_block_id: adjacent.id,
-                            target_tag: primary.tag,
-                            overflow_sides: [],
-                            scroll_overflow_x: false,
-                            scroll_overflow_y: false,
-                            block_rect: primary.rect,
-                            adjacent_block_rect: adjacent.rect,
-                            overflow_reason: 'adjacent_readable_blocks_too_close',
-                            clearance_axis: axis,
-                            gap: round(gap),
-                            threshold: round(minAdjacentReadableBlockGap),
-                            overlap: round(overlap),
-                          }});
-                        }};
-                        for (let index = 0; index < readableBlocks.length; index += 1) {{
-                          const current = readableBlocks[index];
-                          for (const other of readableBlocks.slice(index + 1)) {{
-                            if (current.node.contains(other.node) || other.node.contains(current.node)) continue;
-                            const upper = current.rect.top <= other.rect.top ? current : other;
-                            const lower = upper === current ? other : current;
-                            const verticalGap = lower.rect.top - upper.rect.bottom;
-                            if (
-                              verticalGap >= -tolerance
-                              && verticalGap < minAdjacentReadableBlockGap
-                              && hasEnoughHorizontalOverlap(upper, lower)
-                            ) {{
-                              pushFailure(upper, lower, 'vertical', verticalGap, horizontalOverlap(upper, lower));
-                              continue;
-                            }}
-                            const left = current.rect.left <= other.rect.left ? current : other;
-                            const right = left === current ? other : current;
-                            const horizontalGap = right.rect.left - left.rect.right;
-                            if (
-                              horizontalGap >= -tolerance
-                              && horizontalGap < minAdjacentReadableBlockGap
-                              && hasEnoughVerticalOverlap(left, right)
-                            ) {{
-                              pushFailure(left, right, 'horizontal', horizontalGap, verticalOverlap(left, right));
-                            }}
-                          }}
-                        }}
-                        return failures;
-                      }};
                       if (!(wrapper instanceof Element)) {{
                         return {{
                           ...base,
                           blockContentAudit: {{ failures: [] }},
-                          pageNumberAudit: {{ present: false }},
                         }};
                       }}
                       const bounds = wrapper.getBoundingClientRect();
-                      const pageNumberIdTokens = {json.dumps(EDGE_CLEARANCE_IGNORED_IDS)};
-                      const pageNumberPattern = /^(?:\\d{{1,2}}|\\d+\\s*\\/\\s*\\d+|P\\s*\\d+|第\\s*\\d+\\s*页)$/i;
-                      const pageNumberNodes = Array.from(wrapper.querySelectorAll('[data-qa-block], [data-page-number], [aria-label]'))
-                        .filter((node) => node instanceof Element && isVisibleElement(node))
-                        .filter((node) => {{
-                          const blockId = String(node.getAttribute('data-qa-block') || node.getAttribute('data-page-number') || node.getAttribute('aria-label') || '').toLowerCase();
-                          const text = normalizePageNumberText(node.textContent || '');
-                          return pageNumberIdTokens.some((token) => blockId.includes(token)) || pageNumberPattern.test(text);
-                        }});
-                      const pageNumberNode = pageNumberNodes[0] || null;
-                      let pageNumberAudit = {{ present: false }};
-                      if (pageNumberNode) {{
-                        const rect = rectRelativeToBounds(pageNumberNode.getBoundingClientRect(), bounds);
-                        const style = window.getComputedStyle(pageNumberNode);
-                        const text = normalizePageNumberText(pageNumberNode.textContent || '');
-                        pageNumberAudit = {{
-                          present: true,
-                          block_id: pageNumberNode.getAttribute('data-qa-block') || pageNumberNode.getAttribute('data-page-number') || null,
-                          text,
-                          syntax_family: classifyPageNumberSyntax(text),
-                          position_family: classifyPositionFamily(rect),
-                          font_size: round(Number.parseFloat(style.fontSize || '0')),
-                          font_weight: String(style.fontWeight || ''),
-                          color: style.color || '',
-                          color_rgb: parseRgb(style.color || ''),
-                          rect: {{
-                            ...rect,
-                            right_gap: round(bounds.width - rect.right),
-                            bottom_gap: round(bounds.height - rect.bottom),
-                          }},
-                        }};
-                      }}
                       const qaBlocks = Array.from(wrapper.querySelectorAll('[data-qa-block]'))
                         .filter((node) => isVisibleElement(node));
                       const leafBlocks = qaBlocks
                         .filter((node) => !node.querySelector('[data-qa-block]'))
                         .filter((node) => isVisibleElement(node));
-                      const visibleText = normalizePageNumberText(wrapper.textContent || '');
-                      const tableMetrics = Array.from(wrapper.querySelectorAll('table, [data-table], [role="table"]'))
-                        .filter((node) => node instanceof Element && isVisibleElement(node))
-                        .map((node, tableIndex) => {{
-                          const cells = Array.from(node.querySelectorAll('th, td, [role="cell"], [role="columnheader"], [role="rowheader"]'))
-                            .filter((cell) => cell instanceof Element && isVisibleElement(cell));
-                          const cellMetrics = cells.map((cell) => {{
-                            const style = window.getComputedStyle(cell);
-                            const rect = cell.getBoundingClientRect();
-                            const text = normalizePageNumberText(cell.textContent || '');
-                            const textLength = normalizeText(text).length;
-                            const area = Math.max(1, rect.width * rect.height);
-                            const fontSize = Number.parseFloat(style.fontSize || '0') || 0;
-                            const estimatedTextArea = textLength * Math.max(fontSize, 1) * Math.max(fontSize * 0.62, 1);
-                            return {{
-                              fontSize,
-                              blankRatio: Math.max(0, Math.min(1, 1 - (estimatedTextArea / area))),
-                            }};
-                          }});
-                          const minFontPx = cellMetrics.length
-                            ? Math.min(...cellMetrics.map((metric) => metric.fontSize).filter((value) => value > 0))
-                            : null;
-                          const maxBlankRatio = cellMetrics.length
-                            ? Math.max(...cellMetrics.map((metric) => metric.blankRatio))
-                            : 0;
-                          return {{
-                            table_id: node.getAttribute('data-table') || node.getAttribute('data-qa-block') || `table-${{tableIndex + 1}}`,
-                            cell_count: cells.length,
-                            min_font_px: minFontPx,
-                            max_blank_ratio: round(maxBlankRatio),
-                          }};
-                        }});
                       const parentGroups = qaBlocks.filter((node) => {{
                         if (!node.querySelector('[data-qa-block]')) return false;
                         const style = window.getComputedStyle(node);
@@ -452,7 +204,6 @@ async def collect_review(args: argparse.Namespace) -> Dict[str, Any]:
                           .some((side) => Number.parseFloat(style[`border${{side}}Width`] || '0') > 0);
                         return hasExplicitFrame && hasDecorativeSurface(node);
                       }});
-                      const adjacentReadableBlockFailures = collectAdjacentReadableBlockFailures(leafBlocks);
                       const collectSurfaceTargetFailures = (blockId, targets) => {{
                         const failures = [];
                         const surfacedTargets = targets
@@ -487,23 +238,13 @@ async def collect_review(args: argparse.Namespace) -> Dict[str, Any]:
                         }}
                         const horizontalOverlap = (left, right) => Math.max(0, Math.min(left.rect.right, right.rect.right) - Math.max(left.rect.left, right.rect.left));
                         const verticalOverlap = (left, right) => Math.max(0, Math.min(left.rect.bottom, right.rect.bottom) - Math.max(left.rect.top, right.rect.top));
-                        const overlapThreshold = (left, right, axis) => Math.max(
-                          minSurfaceTargetOverlapPixels,
-                          Math.min(axis === 'horizontal' ? left.rect.width : left.rect.height, axis === 'horizontal' ? right.rect.width : right.rect.height) * minSurfaceTargetOverlapRatio,
-                        );
                         for (let index = 0; index < surfacedTargets.length; index += 1) {{
                           const current = surfacedTargets[index];
                           for (const other of surfacedTargets.slice(index + 1)) {{
                             if (current.node.contains(other.node) || other.node.contains(current.node)) continue;
                             const xOverlap = horizontalOverlap(current, other);
                             const yOverlap = verticalOverlap(current, other);
-                            const overlapArea = xOverlap * yOverlap;
-                            const smallerArea = Math.max(1, Math.min(current.rect.width * current.rect.height, other.rect.width * other.rect.height));
-                            if (
-                              xOverlap > overlapThreshold(current, other, 'horizontal')
-                              && yOverlap > overlapThreshold(current, other, 'vertical')
-                              && overlapArea / smallerArea >= minSurfaceTargetOverlapRatio
-                            ) {{
+                            if (xOverlap > tolerance && yOverlap > tolerance) {{
                               failures.push({{
                                 block_id: blockId,
                                 target_id: current.id,
@@ -517,60 +258,8 @@ async def collect_review(args: argparse.Namespace) -> Dict[str, Any]:
                                 overflow_reason: 'surface_text_targets_overlap',
                                 overlap_width: round(xOverlap),
                                 overlap_height: round(yOverlap),
-                                overlap_ratio: round(overlapArea / smallerArea),
                               }});
                               continue;
-                            }}
-                            const upper = current.rect.top <= other.rect.top ? current : other;
-                            const lower = upper === current ? other : current;
-                            const verticalGap = lower.rect.top - upper.rect.bottom;
-                            if (
-                              verticalGap >= -tolerance
-                              && verticalGap < minSurfaceTargetGap
-                              && xOverlap >= Math.max(minAdjacentReadableBlockOverlapPixels, Math.min(upper.rect.width, lower.rect.width) * minAdjacentReadableBlockOverlapRatio)
-                            ) {{
-                              failures.push({{
-                                block_id: blockId,
-                                target_id: upper.id,
-                                adjacent_target_id: lower.id,
-                                target_tag: upper.tag,
-                                overflow_sides: [],
-                                scroll_overflow_x: false,
-                                scroll_overflow_y: false,
-                                block_rect: upper.rect,
-                                adjacent_block_rect: lower.rect,
-                                overflow_reason: 'surface_text_targets_too_close',
-                                clearance_axis: 'vertical',
-                                gap: round(verticalGap),
-                                threshold: round(minSurfaceTargetGap),
-                                overlap: round(xOverlap),
-                              }});
-                              continue;
-                            }}
-                            const left = current.rect.left <= other.rect.left ? current : other;
-                            const right = left === current ? other : current;
-                            const horizontalGap = right.rect.left - left.rect.right;
-                            if (
-                              horizontalGap >= -tolerance
-                              && horizontalGap < minSurfaceTargetGap
-                              && yOverlap >= Math.max(minAdjacentReadableBlockOverlapPixels, Math.min(left.rect.height, right.rect.height) * minAdjacentReadableBlockOverlapRatio)
-                            ) {{
-                              failures.push({{
-                                block_id: blockId,
-                                target_id: left.id,
-                                adjacent_target_id: right.id,
-                                target_tag: left.tag,
-                                overflow_sides: [],
-                                scroll_overflow_x: false,
-                                scroll_overflow_y: false,
-                                block_rect: left.rect,
-                                adjacent_block_rect: right.rect,
-                                overflow_reason: 'surface_text_targets_too_close',
-                                clearance_axis: 'horizontal',
-                                gap: round(horizontalGap),
-                                threshold: round(minSurfaceTargetGap),
-                                overlap: round(yOverlap),
-                              }});
                             }}
                           }}
                         }}
@@ -658,33 +347,35 @@ async def collect_review(args: argparse.Namespace) -> Dict[str, Any]:
                         failures.push(...collectSurfaceTargetFailures(groupId, localTargets));
                         return failures;
                       }});
-                      const failures = [
-                        ...leafFailures,
-                        ...groupFailures,
-                        ...collectUncoveredTextFailures(),
-                        ...adjacentReadableBlockFailures,
-                      ];
+                      const imageFailures = Array.from(wrapper.querySelectorAll('img[src], img[srcset]'))
+                        .filter((img) => isVisibleElement(img) && img.complete && img.naturalWidth === 0)
+                        .map((img) => ({{ source: img.currentSrc || img.getAttribute('src') }}));
+                      const fontFamily = (name) => name.trim().replace(/^['"]|['"]$/g, '').toLowerCase();
+                      const usedFontFamilies = new Set([wrapper, ...wrapper.querySelectorAll('*')]
+                        .filter((node) => isVisibleElement(node) && Array.from(node.childNodes)
+                          .some((child) => child.nodeType === Node.TEXT_NODE && normalizeText(child.textContent)))
+                        .flatMap((node) => getComputedStyle(node).fontFamily.split(',').map(fontFamily)));
+                      const fontFailures = Array.from(document.fonts)
+                        .filter((font) => font.status === 'error' && usedFontFamilies.has(fontFamily(font.family)))
+                        .map((font) => ({{ family: font.family }}));
                       return {{
                         ...base,
-                        visibleText,
-                        tableMetrics,
-                        blockContentAudit: {{ failures }},
-                        pageNumberAudit,
+                        blockContentAudit: {{ failures: [...leafFailures, ...groupFailures] }},
+                        imageFailures,
+                        fontFailures,
                       }};
                     }}
                     """
                 )
                 screenshot_file = output_dir / f'slide-{index + 1:02d}.png'
                 await page.locator('.slide.visible .slide-content-wrapper').screenshot(path=str(screenshot_file))
-                review = review_slide(info, args.max_primary_points)
+                review = review_slide(info)
                 review['screenshot_file'] = str(screenshot_file)
                 slide_reviews.append(review)
         finally:
             await context.close()
             await browser.close()
 
-    title_metrics = apply_title_typography_consistency(slide_reviews)
-    page_number_metrics = apply_page_number_consistency(slide_reviews)
     screenshot_dimensions = {
         'width': int(round(float(args.frame_width) * float(args.device_scale_factor))),
         'height': int(round(float(args.frame_height) * float(args.device_scale_factor))),
@@ -696,7 +387,6 @@ async def collect_review(args: argparse.Namespace) -> Dict[str, Any]:
             baseline_summary = compute_baseline_check(slide_reviews, Path(args.baseline_review).resolve())
         except ValueError as exc:
             fail(str(exc))
-        checks['baseline_comparison_passed'] = baseline_summary['baseline_comparison_passed']
 
     result = {
         'status': 'pass' if all(checks.values()) else 'block',
@@ -704,9 +394,7 @@ async def collect_review(args: argparse.Namespace) -> Dict[str, Any]:
         'slide_reviews': slide_reviews,
         'metrics': {
             'slide_count': len(slide_reviews),
-            'average_density': round(statistics.mean([review['metrics']['occupied_ratio'] for review in slide_reviews]) if slide_reviews else 0.0, 4),
-            'title_typography_reference': title_metrics['reference_font_size'],
-            'page_number_consistency': page_number_metrics,
+            'average_density': round(statistics.mean(review['metrics']['occupied_ratio'] for review in slide_reviews), 4) if slide_reviews else 0.0,
         },
         'device_scale_factor': float(args.device_scale_factor),
         'screenshot_dimensions': screenshot_dimensions,

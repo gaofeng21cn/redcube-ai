@@ -660,8 +660,8 @@ export function runReviewWithAdjacentReadableBlocksTooClose() {
   <div class="slide visible">
     <div class="slide-content-wrapper" style="width:448px;height:597px;overflow:hidden;position:relative;background:#F8F4EA;font-family:'PingFang SC','Microsoft YaHei',sans-serif;">
       <div data-slide-root="true" data-slide-id="N01" data-title="医学自动科研真正拉开差距的是主链" data-layout-family="cover_note" data-speaker-seconds="42" style="position:relative;width:448px;height:597px;overflow:hidden;background:#F8F4EA;">
-        <section data-qa-block="hero_statement" data-primary-point="true" style="position:absolute;left:31px;top:95px;width:286px;height:180px;padding:20px 22px;border-radius:28px;background:#FFFFFF;border:1px solid rgba(18,34,56,0.1);box-sizing:border-box;">
-          <div style="font-size:30px;line-height:1.2;font-weight:800;color:#132238;">医学自动科研<br />真正拉开差距的是主链</div>
+        <section data-qa-block="hero_statement" data-primary-point="true" style="position:absolute;left:31px;top:95px;width:286px;height:180px;padding:12px 16px;border-radius:28px;background:#FFFFFF;border:1px solid rgba(18,34,56,0.1);box-sizing:border-box;">
+          <div style="font-size:24px;line-height:1.2;font-weight:800;color:#132238;">医学自动科研<br />真正拉开差距的是主链</div>
           <div style="margin-top:14px;font-size:16px;line-height:1.48;color:#475569;">把研究真相稳稳钉进正式链路，系统才有资格承接论文级产出。</div>
         </section>
         <section data-qa-block="chain_strip" style="position:absolute;left:31px;top:277px;width:288px;height:136px;padding:18px 20px;border-radius:24px;background:rgba(37,99,235,0.12);border:1px solid rgba(37,99,235,0.18);box-sizing:border-box;">
@@ -680,3 +680,19 @@ export {
   test,
   assert,
 };
+
+export function runReviewWithBrokenAssets() {
+  return runReviewFrame(DESKTOP_REVIEW_FRAME, 'redcube-block-review-assets-', `<!doctype html>
+<style>
+  @font-face { font-family: "Missing Slide Font"; src: url("missing.woff2"); }
+  .slide-content-wrapper { width: 1152px; height: 648px; }
+  p { font-family: "Missing Slide Font", sans-serif; }
+</style>
+<div class="slide visible">
+  <div class="slide-content-wrapper">
+    <p>Slide text</p>
+    <img src="missing.png" width="200" height="120" alt="Chart">
+  </div>
+</div>
+${singleSlideReviewScript({ slideId: 'S01', blocks: [] })}`);
+}
