@@ -466,7 +466,7 @@
       "reason": "pixels and semantic relations must be inspected before any visual claim",
       "local_owner_surface": "rca-ppt-reviewer",
       "consumer_fields": ["semantic_composition_review", "repair_target_row", "draft_label_check"],
-      "acceptance_evidence": ["tests/ppt-native-quality-semantic-gates.test.js", "skill_resource_pack_readback"],
+      "acceptance_evidence": ["tests/ppt-native-quality-physical-gates.test.js", "skill_resource_pack_readback"],
       "authority_boundary": "only RCA review/export authority may issue fresh verdict receipts",
       "stop_condition": "screenshots, package readback, or source truth is missing or stale"
     },

@@ -19,7 +19,7 @@ test('native PPTX python-pptx materializer accepts complete AI spatial plans', (
   assert.equal(result.officecli_gate.materializer, 'python_pptx_materializer');
   const timeline = result.slides.find((slide) => slide.slide_id === 'S02');
   const timelineConnectors = timeline.native_shapes.filter((shape) => shape.role === 'timeline_connector');
-  assert.equal(timeline.metrics.semantic_visual_evidence.some((item) => item.family === 'timeline'), true);
+  assert.equal(timeline.checks.overlap_free, true);
   assert.equal(timelineConnectors.length, 3);
   assert.equal(timelineConnectors.every((shape) => (
     shape.kind === 'connector'
@@ -39,14 +39,14 @@ test('native PPTX python-pptx materializer accepts complete AI spatial plans', (
   );
 });
 
-test('native PPTX materializer fails closed on thin AI shape plans', () => {
+test('native PPTX materializer rejects a shape outside the slide', () => {
   const failure = runNativeMaterializerFailure(materializerPayload([{
     slide_id: 'S01',
     title: 'Incomplete plan',
     layout_family: 'multi_zone_compare',
-    native_shapes: [{ shape_id: 'S01-title', role: 'title', editable_text: 'Incomplete plan' }],
+    native_shapes: [{ shape_id: 'S01-title', kind: 'text_box', role: 'title', editable_text: 'Incomplete plan', font_size: 18, bounds: { left_in: 15, top_in: 1, width_in: 2, height_in: 1 } }],
   }]));
   assert.notEqual(failure.status, 0);
   assert.match(failure.stderr, /native PPT AI-first editable_shape_plan failed/);
-  assert.match(failure.stderr, /ai_first_shape_plan_too_thin|ai_first_shape_bounds_invalid/);
+  assert.match(failure.stderr, /ai_first_shape_bounds_invalid/);
 });

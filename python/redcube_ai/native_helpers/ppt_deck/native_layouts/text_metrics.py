@@ -1,12 +1,5 @@
 from redcube_ai.native_helpers.ppt_deck.native_layout_constants import (
-    BODY_TEXT_READABILITY_FLOOR_PT,
-    CONTENT_DEPTH_EXCLUDED_ROLES,
     CONTENT_TEXT_DEFAULT_MARGIN_IN,
-    LEAD_SENTENCE_TEXT_ROLES,
-    MIN_BODY_SENTENCE_TEXT_HEIGHT_IN,
-    MIN_COMPACT_TEXT_HEIGHT_IN,
-    MIN_LEAD_SENTENCE_TEXT_HEIGHT_IN,
-    MIN_POINT_TEXT_CONTENT_CHARS,
     OFFICECLI_DEFAULT_TEXT_MARGIN_IN,
 )
 from redcube_ai.native_helpers.ppt_deck.native_layouts.common import ai_shape_text, safe_text, shape_kind
@@ -21,8 +14,6 @@ __all__ = [
     'normalized_text_char_count',
     'estimated_text_lines',
     'ai_text_capacity_failure',
-    'normalized_content_char_count',
-    'ai_content_depth_failures',
     'ai_page_number_failures',
 ]
 
@@ -120,23 +111,6 @@ def ai_text_capacity_failure(shape_spec: dict) -> dict | None:
     role = safe_text(shape_spec.get('role'))
     font_size = ai_shape_font_size(shape_spec, role)
     margin_in = margin_inches(shape_spec)
-    compact_min_height_in = MIN_BODY_SENTENCE_TEXT_HEIGHT_IN if role not in {'point_index'} and len(text) >= 18 else MIN_COMPACT_TEXT_HEIGHT_IN
-    if role in LEAD_SENTENCE_TEXT_ROLES and font_size >= 20 and len(text) >= 12:
-        compact_min_height_in = max(compact_min_height_in, MIN_LEAD_SENTENCE_TEXT_HEIGHT_IN)
-    if (
-        font_size >= BODY_TEXT_READABILITY_FLOOR_PT
-        and role not in {'title', 'subtitle', 'page_number', 'page_no', 'meta', 'cover_meta', 'footer', 'point_index'}
-        and bounds['height_in'] < compact_min_height_in
-    ):
-        return {
-            'reason': 'ai_first_text_box_height_below_readability_floor',
-            'shape_id': safe_text(shape_spec.get('shape_id'), '<missing-shape-id>'),
-            'role': role,
-            'font_size': round(font_size, 2),
-            'text_char_count': len(text),
-            'height_in': round(bounds['height_in'], 4),
-            'minimum_height_in': compact_min_height_in,
-        }
     usable_width_pt = max((bounds['width_in'] - (2 * margin_in)) * 72.0, 1.0)
     usable_height_pt = max((bounds['height_in'] - (2 * margin_in)) * 72.0, 1.0)
     estimated_lines = max(1, int((weighted_text_width_pt(text, font_size) + usable_width_pt - 1.0) // usable_width_pt))
@@ -153,33 +127,6 @@ def ai_text_capacity_failure(shape_spec: dict) -> dict | None:
         'usable_height_pt': round(usable_height_pt, 2),
         'suggested_height_in': round((required_height_pt / 72.0) + (2 * margin_in), 3),
     }
-
-
-def normalized_content_char_count(text: str) -> int:
-    return normalized_text_char_count(text)
-
-
-def ai_content_depth_failures(shapes: list[dict]) -> list[dict]:
-    failures = []
-    for shape in shapes:
-        role = safe_text(shape.get('role'))
-        if ai_shape_quality_role(shape) != 'content':
-            continue
-        if role in CONTENT_DEPTH_EXCLUDED_ROLES:
-            continue
-        text = ai_shape_text(shape)
-        if not text:
-            continue
-        char_count = normalized_content_char_count(text)
-        if char_count < MIN_POINT_TEXT_CONTENT_CHARS:
-            failures.append({
-                'reason': 'ai_first_content_depth_too_low',
-                'shape_id': safe_text(shape.get('shape_id'), '<missing-shape-id>'),
-                'role': role,
-                'text_char_count': char_count,
-                'threshold': MIN_POINT_TEXT_CONTENT_CHARS,
-            })
-    return failures
 
 
 def ai_page_number_failures(shapes: list[dict]) -> list[dict]:

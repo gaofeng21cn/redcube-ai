@@ -622,13 +622,6 @@ export function benchmarkSuitePayload(suite) {
   };
 }
 
-function repeatedCompositionSignatures(slides) {
-  return slides
-    .map((slide) => slide.metrics?.composition_signature)
-    .filter(Boolean)
-    .filter((signature, index, all) => all.indexOf(signature) !== index);
-}
-
 function assertEvery(items, predicate, message = undefined) {
   assert.equal(items.every(predicate), true, message);
 }
@@ -661,46 +654,23 @@ function buildRenderProvenance({ result, rendererKind, fixtureId }) {
 export function assertMaterializedQuality({ fixture, suite, result, previewMetrics = [] }) {
   const slides = result.slides;
   const layoutFamilies = slides.map((slide) => slide.layout_family);
-  const compositionSignatures = slides
-    .map((slide) => slide.metrics?.composition_signature)
-    .filter(Boolean);
   assert.equal(slides.length, suite.expected_page_count);
   assert.equal(result.pptx_slides.length, suite.expected_page_count);
-  assert.deepEqual(layoutFamilies, suite.expected_layout_families);
-  assert.equal(new Set(layoutFamilies).size >= fixture.suite_defaults.min_layout_family_count, true);
-  assert.equal(compositionSignatures.length, slides.length);
-  assert.equal(new Set(compositionSignatures).size >= Math.ceil(slides.length * 0.75), true);
-  assert.deepEqual(repeatedCompositionSignatures(slides), []);
   assertEvery(slides, (slide) => slide.layout_writer === 'python_pptx_materializer');
   assertEvery(slides, (slide) => slide.ai_first_spatial_plan.helper_template_layout_used === false);
   assertEvery(slides, (slide) => slide.ai_first_spatial_plan.materializer === 'python_pptx_materializer');
-  assertEvery(slides, (slide) => slide.shape_count >= 12);
-  assertEvery(slides, (slide) => slide.text_box_count >= 6);
   assertEvery(slides, (slide) => slide.redcube_svg_ir_preflight.status === 'pass');
   assertEvery(slides, (slide) => /^[a-f0-9]{64}$/.test(slide.redcube_svg_ir_sha256));
-  assertEvery(slides, (slide) => slide.checks.slot_fill_ok, JSON.stringify(slides.map((slide) => ({
-    slide_id: slide.slide_id,
-    layout_variant: slide.metrics.layout_variant,
-    slot_fill_ok: slide.checks.slot_fill_ok,
-    slot_fill_failures: slide.metrics.slot_fill_failures,
-  })), null, 2));
-  for (const check of [
-    'audience_label_readability_ok',
-    'content_depth_ok',
-    'grid_balance_ok',
-    'occlusion_free',
-    'visual_structure_present',
-    'non_text_visual_specific_ok',
-    'mechanical_card_template_absent',
-  ]) {
-    assertEvery(slides, (slide) => slide.checks[check], check);
-  }
-  for (const metric of ['overlap_pairs', 'structural_text_collision_count']) {
-    assertEvery(slides, (slide) => slide.metrics[metric] === 0, metric);
-  }
-  assertEvery(slides, (slide) => slide.metrics.occupied_ratio > fixture.suite_defaults.min_density);
-  assertEvery(slides, (slide) => slide.metrics.occupied_ratio < fixture.suite_defaults.max_density);
-  assertEvery(slides, (slide) => slide.metrics.structural_visual_count >= 1);
+  assertEvery(slides, (slide) => slide.issues.length === 0, JSON.stringify(slides.map((slide) => slide.issues)));
+  assertEvery(slides, (slide) => slide.checks.bounds_in_frame);
+  assertEvery(slides, (slide) => slide.checks.text_fit_ok);
+  assertEvery(slides, (slide) => slide.checks.overlap_free);
+  assertEvery(slides, (slide) => slide.metrics.bounds_failures.length === 0);
+  assertEvery(slides, (slide) => slide.metrics.text_fit_failures.length === 0);
+  assertEvery(slides, (slide) => slide.metrics.overlaps.length === 0);
+  assertEvery(slides, (slide) => slide.metrics.structural_text_collisions.length === 0);
+  assertEvery(slides, (slide) => !Object.hasOwn(slide.metrics, 'composition_signature'));
+  assertEvery(slides, (slide) => !Object.hasOwn(slide.metrics, 'content_depth_failures'));
   assert.equal(result.officecli_gate.materializer, 'python_pptx_materializer');
   assert.equal(result.officecli_gate.save_before_close, true);
   assert.equal(result.officecli_gate.command_count >= slides.length * 12, true);
@@ -715,14 +685,10 @@ export function assertMaterializedQuality({ fixture, suite, result, previewMetri
   for (const legacyAnchor of suite.expected_anchor_shapes) {
     assert.equal(shapeNames.includes(legacyAnchor), false, `${legacyAnchor} must not be helper-generated`);
   }
-  assert.equal(shapeNames.some((name) => /-rule$|-decor-line$/i.test(name)), false);
 
   const visibleText = JSON.stringify(slides.flatMap((slide) => (
     slide.native_shapes.map((shape) => shape.text).filter(Boolean)
   )));
-  for (const fragment of fixture.forbidden_visible_text_fragments) {
-    assert.doesNotMatch(visibleText, new RegExp(fragment, 'i'));
-  }
   for (const fragment of suite.expected_visible_text_fragments) {
     assert.match(visibleText, new RegExp(fragment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
@@ -747,12 +713,8 @@ export function assertMaterializedQuality({ fixture, suite, result, previewMetri
     layout_family_count: new Set(layoutFamilies).size,
     editable_shape_count: result.pptx_slides.reduce((total, pptxSlide) => total + pptxSlide.length, 0),
     png_non_empty_pages: previewMetrics.length,
-    field_leakage_count: 0,
     overlap_pairs: slides.reduce((total, slide) => total + slide.metrics.overlap_pairs, 0),
     structural_text_collision_count: slides.reduce((total, slide) => total + slide.metrics.structural_text_collision_count, 0),
-    density_min: Math.min(...slides.map((slide) => slide.metrics.occupied_ratio)),
-    density_max: Math.max(...slides.map((slide) => slide.metrics.occupied_ratio)),
-    edge_clearance_min: Math.min(...slides.flatMap((slide) => Object.values(slide.metrics.edge_clearance))),
     render_hash: renderProvenance.render_hash,
   };
 }

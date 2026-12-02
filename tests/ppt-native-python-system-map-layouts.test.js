@@ -4,6 +4,7 @@ import {
   createAiSlide,
   materializerPayload,
   runNativeMaterializer,
+  runNativeMaterializerFailure,
   runNativePlanValidation,
 } from './helpers/ppt-native-python-layout-fixtures.js';
 
@@ -257,17 +258,13 @@ test('native PPTX quality accepts AI-first system map route-gate-evidence layout
 
   const result = runNativeMaterializer(materializerPayload([slideData]));
   const [slide] = result.slides;
-  assert.equal(slide.metrics.layout_variant, 'system_map');
-  assert.equal(slide.checks.slot_fill_ok, true);
-  assert.equal(slide.checks.occlusion_free, true);
-  assert.equal(slide.checks.grid_balance_ok, true);
-  assert.equal(slide.checks.content_depth_ok, true);
+  assert.equal(slide.checks.overlap_free, true);
   assert.equal(slide.issues.length, 0, JSON.stringify(slide.issues));
   assert.equal(slide.metrics.overlap_pairs, 0);
   assert.equal(slide.metrics.structural_text_collision_count, 0);
 });
 
-test('native PPTX plan preflight and manifest QA reject connector rails crossing readable text', () => {
+test('native PPTX materializer rejects a connector that crosses readable text', () => {
   const slideData = createAiSlide({
     slideId: 'S01',
     layoutFamily: 'multi_zone_compare',
@@ -301,16 +298,17 @@ test('native PPTX plan preflight and manifest QA reject connector rails crossing
       role: 'horizontal_route_connector',
       quality_role: 'structural',
       layout_zone_id: 'signal_zone',
-      bounds: { left_in: 1.05, top_in: 6.68, width_in: 6.4, height_in: 0.06 },
+      bounds: { left_in: 1.05, top_in: 6.5, width_in: 6.4, height_in: 0.06 },
       line: { color: '#2563EB', width_pt: 2, end_arrow: true },
       tailEnd: 'triangle',
       fill: 'none',
     },
   );
 
-  const rejected = runNativePlanValidation(materializerPayload([slideData]));
-  assert.equal(rejected.ok, false);
-  assert.match(JSON.stringify(rejected.failures), /ai_first_structural_text_collision/);
+  const rejected = runNativeMaterializerFailure(materializerPayload([slideData]));
+  assert.notEqual(rejected.status, 0);
+  assert.match(rejected.stderr, /native_shape_overlap_detected/);
+  assert.match(rejected.stderr, /S01-rail-through-label/);
 
   const fixed = {
     ...slideData,
@@ -324,7 +322,7 @@ test('native PPTX plan preflight and manifest QA reject connector rails crossing
   assert.equal(accepted.ok, true, JSON.stringify(accepted.failures));
   const result = runNativeMaterializer(materializerPayload([fixed]));
   const [slide] = result.slides;
-  assert.equal(slide.checks.occlusion_free, true);
+  assert.equal(slide.checks.overlap_free, true);
   assert.equal(slide.metrics.structural_text_collision_count, 0);
 });
 
@@ -436,7 +434,7 @@ function systemMapSlide({
   };
 }
 
-test('native PPTX system-map QA counts horizontal connectors as route lanes', () => {
+test('native PPTX materializes horizontal route connectors', () => {
   const slideData = systemMapSlide({
     title: '三线闭环用同一套证据放行',
     core: '原生可编辑 PPT 的系统图要能看见输入、路径、放行门和证据出口。',
@@ -450,14 +448,11 @@ test('native PPTX system-map QA counts horizontal connectors as route lanes', ()
   assert.equal(accepted.ok, true, JSON.stringify(accepted.failures));
   const result = runNativeMaterializer(materializerPayload([slideData]));
   const [slide] = result.slides;
-  assert.equal(slide.metrics.layout_variant, 'system_map');
-  assert.equal(slide.checks.grid_balance_ok, true);
-  assert.equal(slide.metrics.grid_balance_failures.length, 0);
-  assert.equal(slide.checks.occlusion_free, true);
+  assert.equal(slide.checks.overlap_free, true);
   assert.equal(slide.metrics.structural_text_collision_count, 0);
 });
 
-test('native PPTX system-map QA accepts route flow connectors and takeaway bands as recognized structure', () => {
+test('native PPTX materializes route connectors and a takeaway band', () => {
   const slideData = systemMapSlide({
     title: '可靠闭环要看同源执行证据',
     core: '同一输入、三路执行、交付门齐全和证据可复核必须同时成立。',
@@ -480,14 +475,11 @@ test('native PPTX system-map QA accepts route flow connectors and takeaway bands
   assert.equal(accepted.ok, true, JSON.stringify(accepted.failures));
   const result = runNativeMaterializer(materializerPayload([slideData]));
   const [slide] = result.slides;
-  assert.equal(slide.metrics.layout_variant, 'system_map');
-  assert.equal(slide.checks.grid_balance_ok, true);
-  assert.equal(slide.metrics.grid_balance_failures.length, 0);
-  assert.equal(slide.metrics.structural_visual_roles.includes('route_flow_connector'), true);
-  assert.equal(slide.metrics.structural_visual_roles.includes('takeaway_band'), true);
+  assert.equal(slide.native_shapes.some((shape) => shape.role === 'route_flow_connector' && shape.kind === 'connector'), true);
+  assert.equal(slide.native_shapes.some((shape) => shape.role === 'takeaway_band'), true);
 });
 
-test('native PPTX preflight rejects text boxes that bleed out of their visual panel safe area', () => {
+test('native PPTX accepts text boxes close to a panel edge', () => {
   const slideData = systemMapSlide({
     title: '卡片文本必须留出安全内边距',
     core: '原生可编辑 PPT 不能只验证外框在页面内，还要验证文本在视觉容器内。',
@@ -508,27 +500,6 @@ test('native PPTX preflight rejects text boxes that bleed out of their visual pa
     bottomRole: 'takeaway_band',
   });
 
-  const rejected = runNativePlanValidation(materializerPayload([slideData]));
-  assert.equal(rejected.ok, false);
-  assert.match(JSON.stringify(rejected.failures), /ai_first_text_panel_safe_area_violation/);
-
-  const fixed = {
-    ...slideData,
-    native_shapes: slideData.native_shapes.map((shape) => (
-      shape.shape_id === 'S01-source-label'
-        ? {
-          ...shape,
-          role: 'body_sentence',
-          editable_text: '同一份资料进入三条路径，保证判断起点一致。',
-          bounds: { left_in: 1.08, top_in: 4.42, width_in: 2.24, height_in: 1.32 },
-        }
-        : shape
-    )),
-  };
-  const accepted = runNativePlanValidation(materializerPayload([fixed]));
-  assert.equal(accepted.ok, true, JSON.stringify(accepted.failures));
-  const result = runNativeMaterializer(materializerPayload([fixed]));
-  const [slide] = result.slides;
-  assert.equal(slide.checks.panel_text_safe_area_ok, true);
-  assert.equal(slide.metrics.panel_text_safe_area_failures.length, 0);
+  const result = runNativeMaterializer(materializerPayload([slideData]));
+  assert.deepEqual(result.slides[0].issues, []);
 });

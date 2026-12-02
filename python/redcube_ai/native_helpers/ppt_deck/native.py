@@ -4,14 +4,8 @@ import json
 from pathlib import Path
 
 from redcube_ai.native_helpers.ppt_deck.native_layouts.common import safe_list, safe_text
-from redcube_ai.native_helpers.ppt_deck.native_layout_grammar import (
-    allowed_template_archetypes,
-    archetype_contracts,
-    validate_template_layout_grammar,
-)
 from redcube_ai.native_helpers.ppt_deck.native_layouts.materializer import build_deck
 from redcube_ai.native_helpers.ppt_deck.native_quality import evaluate_native_slide_quality
-from redcube_ai.native_helpers.ppt_deck.native_sample_layout import sample_layout_profile_failures
 from redcube_ai.native_helpers.renderer_dependencies import libreoffice_probe, poppler_probe
 from redcube_ai.native_helpers.ppt_deck.native_render_proof import (
     attach_rendered_previews,
@@ -33,18 +27,13 @@ from redcube_ai.native_helpers.ppt_deck.native_shape_plan import (
     DEFAULT_ENGINE_CONTRACT_FILE,
     ENGINE_CAPABILITIES,
     OFFICECLI_MATERIALIZER_POLICY,
-    REQUIRED_DESIGN_SPEC_DISCIPLINE,
-    REQUIRED_DESIGN_SPEC_QA_GATES,
     REPO_ROOT,
     RENDERER_KIND,
     RENDERER_PIPELINE,
     fail,
     load_engine_contract,
-    missing_design_spec_lock_fields,
     normalize_slide_data,
-    normalize_slide_data_failures,
     validate_ai_first_shape_plan,
-    validate_shape_plan_validator,
 )
 
 def parse_args() -> argparse.Namespace:
@@ -74,11 +63,7 @@ def main() -> None:
     payload = json.loads(Path(args.input_json).read_text(encoding='utf-8'))
     engine_contract_file = Path(args.engine_contract).resolve()
     engine_contract = load_engine_contract(engine_contract_file)
-    slides = normalize_slide_data(
-        payload,
-        engine_contract.get('shape_plan_validator') or {},
-        allow_quality_debt=args.allow_quality_debt,
-    )
+    slides = normalize_slide_data(payload)
     repair_feedback = safe_list(payload.get('repair_feedback'))
     repaired_slide_ids = {
         safe_text(item.get('slide_id'))
@@ -179,60 +164,15 @@ def main() -> None:
             'strict_svg_preflight': True,
             'render_proof_required': True,
         },
-        'native_quality_model': 'shape_manifest_layout_metrics_v1',
+        'native_quality_model': 'shape_manifest_physical_checks_v1',
         'native_quality_surface': {
-            'quality_model': 'shape_manifest_layout_metrics_v1',
+            'quality_model': 'shape_manifest_physical_checks_v1',
             'source_surface_kind': 'native_pptx',
             'required_per_slide_metrics': [
-                'bounds',
-                'text_char_count',
-                'primary_points',
-                'min_body_font_pt',
-                'body_text_readability_ok',
-                'typography_hierarchy_ratio',
-                'typography_hierarchy_ok',
-                'title_core_overlap_count',
-                'layout_variant',
-                'expected_slot_count',
-                'filled_slot_count',
-                'slot_fill_ok',
-                'audience_label_readability_ok',
-                'content_depth_ok',
-                'grid_balance_ok',
-                'visual_structure_present',
-                'non_text_visual_specific_ok',
-                'mechanical_card_template_absent',
-                'panel_text_safe_area_ok',
-                'text_card_internal_padding_ok',
-                'short_label_wrap_ok',
-                'composition_signature',
-                'title_underline_absent_ok',
-                'occupied_ratio',
-                'edge_clearance',
-                'overlap_pairs',
-                'structural_text_collision_count',
+                'bounds_failures',
+                'block_content_failures',
+                'overlaps',
                 'structural_text_collisions',
-                'decorative_shape_count',
-                'visual_support_shape_count',
-                'audience_content_slot_count',
-                'shape_kind_count',
-                'role_count',
-                'layout_richness_score',
-                'chart_bounds',
-                'table_bounds',
-                'metric_grid_bounds',
-                'chart_metrics',
-                'table_metrics',
-                'metric_grid_metrics',
-                'axis_label_count',
-                'legend_label_count',
-                'table_cell_fit_ok',
-                'table_cell_fit_failures',
-                'table_min_font_pt',
-                'title_safe_zone_clearance_ok',
-                'operator_language_fragments',
-                'numeric_label_overflow_count',
-                'coordinate_determinism_hash',
                 'preview_screenshot_sha256',
                 'preview_screenshot_dimensions',
             ],

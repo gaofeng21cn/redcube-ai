@@ -130,7 +130,6 @@ if ! node tools/native-ppt-proof/evaluate-quality.ts \
   --fixture "$repo_root/tests/fixtures/ppt-native-visual-benchmark/benchmark.json" \
   --suite-id "$suite_id" \
   --package-readback "$package_readback_report" \
-  --shape-manifest "$native_dir/benchmark-shape-manifest.json" \
   --output "$quality_verdict_report" \
   >/dev/null
 then
@@ -183,8 +182,8 @@ if render_proof.get("renderer_pipeline") != "libreoffice_headless_pdf_png_v1":
     failures.append("native helper renderer pipeline mismatch")
 if render_proof.get("synthetic_preview") is not False:
     failures.append("native helper produced synthetic preview")
-if int(render_proof.get("slide_count") or 0) != 6:
-    failures.append("native helper fixture should render six slides")
+if render_proof.get("slide_count") != package_readback.get("slide_count"):
+    failures.append("rendered slide count differs from PPTX package")
 if quality_verdict.get("status") != "pass_candidate":
     failures.append("native PPT package quality verdict requires route-back")
 for file in [
@@ -214,7 +213,7 @@ summary = {
         "status": proof_lane.get("status"),
         "default_enabled": proof_lane.get("default_enabled"),
         "runnable_routes": proof_lane.get("runnable_routes"),
-        "preserved_gates": proof_lane.get("preserved_gates"),
+        "preserved_gates": proof_lane.get("ai_first_editing_contract", {}).get("preserved_gates"),
     },
     "native_helper": {
         "status": helper.get("status"),

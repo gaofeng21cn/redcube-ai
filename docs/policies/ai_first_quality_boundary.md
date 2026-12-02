@@ -41,7 +41,7 @@ Machine boundary: 人读质量边界 policy。机器真相继续归 contracts、
 涉及创作、视觉审阅、截图复核、质量 promotion 或 publication projection 的改动，至少检查相关 guard：
 
 - `tests/opl-agent-pack-contracts-semantic-pack.test.js`
-- `tests/ppt-native-quality-semantic-gates.test.js`
+- `tests/ppt-native-quality-physical-gates.test.js`
 - `tests/block-content-fit-review.test.js`
 - `tests/python-native-helper-catalog.test.js`
 - `scripts/verify.sh meta`

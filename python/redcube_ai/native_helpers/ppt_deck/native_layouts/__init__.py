@@ -40,7 +40,6 @@ _EXPORTS: dict[str, tuple[str, ...]] = {
         'MIN_COMPACT_TEXT_HEIGHT_IN',
         'MIN_BODY_SENTENCE_TEXT_HEIGHT_IN',
         'MIN_LEAD_SENTENCE_TEXT_HEIGHT_IN',
-        'MIN_POINT_TEXT_CONTENT_CHARS',
         'MIN_TEXT_OVERLAP_AREA_IN2',
         'MIN_STRUCTURAL_TEXT_CLEARANCE_IN',
         'MIN_STRUCTURAL_TEXT_COLLISION_AREA_IN2',
@@ -71,8 +70,6 @@ _EXPORTS: dict[str, tuple[str, ...]] = {
         'normalized_text_char_count',
         'estimated_text_lines',
         'ai_text_capacity_failure',
-        'normalized_content_char_count',
-        'ai_content_depth_failures',
         'ai_page_number_failures',
     ),
     'redcube_ai.native_helpers.ppt_deck.native_layouts.style': (

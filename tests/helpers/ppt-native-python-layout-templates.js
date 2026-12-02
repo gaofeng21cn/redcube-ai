@@ -39,7 +39,7 @@ const SUPPLEMENTAL_SHAPES = Object.freeze({
     ['takeaway-summary', 'takeaway', 'takeaway_zone', '下一步按同一口径进入审查。', { left_in: 8.1, top_in: 6.52, width_in: 5.8, height_in: 0.86 }],
   ],
   timeline_band: [
-    ['timeline-evidence', 'evidence_item', 'evidence_zone', '每个里程碑都保留可复核证据。', { left_in: 1.0, top_in: 6.52, width_in: 7.2, height_in: 0.86 }],
+    ['timeline-evidence-summary', 'evidence_item', 'evidence_zone', '每个里程碑都保留可复核证据。', { left_in: 1.0, top_in: 6.52, width_in: 7.2, height_in: 0.86 }],
   ],
   judgement_ladder: [],
   ring_cross: [
