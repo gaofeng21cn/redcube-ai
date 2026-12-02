@@ -6,6 +6,7 @@ RTK.md
 .superpowers/
 .worktrees/
 .codegraph/
+.sentrux/
 
 # OPL workspace topology/materialized resource manifests when this checkout is used as a workspace root.
 /workspace.yaml
