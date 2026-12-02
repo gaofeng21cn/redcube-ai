@@ -20,10 +20,6 @@ test('source CI stays on per-change and manual triggers while qualification is w
     workflow,
     /concurrency:\n\s+group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\n\s+cancel-in-progress: true/,
   );
-  assert.equal(
-    existsSync(path.join(repoRoot, '.github/workflows/sentrux-advisory.yml')),
-    false,
-  );
 
   for (const contractPath of [
     'tools/native-ppt-proof/ci-contract.json',
@@ -37,31 +33,14 @@ test('source CI stays on per-change and manual triggers while qualification is w
   }
 });
 
-test('local structural diagnostics remain available after standalone advisory retirement', () => {
+test('verify wrapper routes cleanly through verify-lane without retired structural or line-budget gates', () => {
   const verify = readRepoFile('scripts/verify.sh');
   const verifyLane = readRepoFile('scripts/verify-lane.ts');
-  const structuralGate = readRepoFile('scripts/run-structural-quality-gate.sh');
-  const qualityDetails = readRepoFile('scripts/run-opl-quality-details.sh');
 
   assert.match(verify, /run-with-repo-temp-env\.sh/);
   assert.match(verify, /scripts\/verify-lane\.ts "\$lane" --verify-wrapper "\$@"/);
   assert.doesNotMatch(verify, /case "\$lane" in/);
   assert.equal(existsSync(path.join(repoRoot, 'scripts/line-budget.ts')), false);
-  assert.doesNotMatch(verifyLane, /line-budget/);
-  assert.match(verifyLane, /runStructure/);
-  assert.doesNotMatch(verify, /quality details|sentrux-advisory|opl-quality-details/);
-
-  assert.match(structuralGate, /strict=0/);
-  assert.match(structuralGate, /OPL_STRUCTURE_STRICT/);
-  assert.match(structuralGate, /\bsentrux gate \./);
-  assert.match(structuralGate, /\bsentrux check \./);
-  assert.match(structuralGate, /scripts\/run-opl-quality-details\.sh/);
-  assert.match(structuralGate, /exit "\$sentrux_status"/);
-  assert.match(structuralGate, /exit 0/);
-
-  assert.match(qualityDetails, /compare_ref="\$\{OPL_QUALITY_DETAILS_COMPARE_REF:-origin\/main\}"/);
-  assert.match(qualityDetails, /OPL_QUALITY_DETAILS_BIN/);
-  assert.match(qualityDetails, /\$repo_root\/\.\.\/one-person-lab\/bin\/opl/);
-  assert.doesNotMatch(qualityDetails, /\/Users\/[\w.-]+\/workspace/);
-  assert.match(qualityDetails, /--compare-ref "\$compare_ref"/);
+  assert.doesNotMatch(verifyLane, /line-budget|runStructure|run-structural-quality-gate/);
+  assert.doesNotMatch(verify, /quality details|opl-quality-details|structural-quality-gate/);
 });
