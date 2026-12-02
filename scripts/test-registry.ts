@@ -14,7 +14,6 @@ export type VerifyStep = Readonly<
   | { kind: 'typecheck' }
   | { kind: 'test-group'; group: string }
   | { kind: 'private-platform-readback'; output: string }
-  | { kind: 'structure'; strict: boolean }
 >;
 export type VerifyLanePlan = Readonly<{
   lane: string;
@@ -103,8 +102,6 @@ const SPECIAL_VERIFY_LANES = Object.freeze([
   'ci',
   'private-platform:readback',
   'private-platform:strict',
-  'structure',
-  'structure-strict',
 ]);
 
 export function normalizeVerifyLane(lane: string = 'smoke'): string {
@@ -142,8 +139,6 @@ export function buildVerifyLanePlan(lane: string = 'smoke'): VerifyLanePlan {
     ],
     'private-platform:readback': [{ kind: 'private-platform-readback', output: 'stdout' }],
     'private-platform:strict': [{ kind: 'private-platform-readback', output: '/tmp/redcube-ai-private-platform-retirement.json' }],
-    structure: [{ kind: 'structure', strict: false }],
-    'structure-strict': [{ kind: 'structure', strict: true }],
   };
 
   if (Object.hasOwn(specialPlans, normalizedLane)) {

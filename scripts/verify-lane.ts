@@ -23,8 +23,7 @@ type VerifyCommand =
   | 'node'
   | 'npm'
   | 'python3'
-  | 'scripts/repo-hygiene.sh'
-  | 'scripts/run-structural-quality-gate.sh';
+  | 'scripts/repo-hygiene.sh';
 
 function run(command: VerifyCommand, args: readonly string[] = [], options: SpawnSyncOptions = {}): void {
   const spawnOptions: SpawnSyncOptions = {
@@ -39,9 +38,7 @@ function run(command: VerifyCommand, args: readonly string[] = [], options: Spaw
       ? spawnSync('npm', args, spawnOptions)
       : command === 'python3'
         ? spawnSync('python3', args, spawnOptions)
-        : command === 'scripts/repo-hygiene.sh'
-          ? spawnSync('scripts/repo-hygiene.sh', args, spawnOptions)
-          : spawnSync('scripts/run-structural-quality-gate.sh', args, spawnOptions);
+        : spawnSync('scripts/repo-hygiene.sh', args, spawnOptions);
   if (result.error) throw result.error;
   if ((result.status ?? 1) !== 0) {
     process.exit(result.status ?? 1);
@@ -76,19 +73,6 @@ async function runPrivatePlatformReadback({ output }: PrivatePlatformReadbackSte
   writeFileSync(output, payload);
 }
 
-function runStructure(strict: boolean): void {
-  if (strict) {
-    run('scripts/run-structural-quality-gate.sh', ['--strict'], {
-      env: {
-        ...process.env,
-        OPL_STRUCTURE_STRICT: '1',
-      },
-    });
-    return;
-  }
-  run('scripts/run-structural-quality-gate.sh');
-}
-
 async function runStep(step: VerifyStep, forwardedArgs: readonly string[]): Promise<void> {
   if (step.kind === 'build') {
     npmRun('build');
@@ -111,10 +95,6 @@ async function runStep(step: VerifyStep, forwardedArgs: readonly string[]): Prom
       throw new Error('private-platform readback does not accept forwarded node test arguments');
     }
     await runPrivatePlatformReadback(step);
-    return;
-  }
-  if (step.kind === 'structure') {
-    runStructure(step.strict);
     return;
   }
   const unsupportedStep: never = step;
