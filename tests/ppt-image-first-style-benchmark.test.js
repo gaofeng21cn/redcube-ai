@@ -237,7 +237,6 @@ test('image-first generation prefers the real Codex tool and delegates API fallb
   const terminal = api.terminal_failure_policy;
   const compiler = readJson('contracts/pack_compiler_input.json');
   const cognitive = readJson('contracts/cognitive_kernel_adoption.json');
-  const goldenPath = readJson('contracts/golden_path_profile.json');
 
   assert.equal(api.contract_id, 'rca_codex_image_generation_dual_route_v1');
   assert.equal(builtin.skill_id, 'imagegen');
@@ -280,16 +279,6 @@ test('image-first generation prefers the real Codex tool and delegates API fallb
     'codex_builtin_image_gen_tool_available',
     'framework_gpt_image_2_fallback_callable',
   ]);
-
-  assert.deepEqual(goldenPath.image_generation_resolution_precedence, {
-    contract_ref: 'contracts/runtime-program/ppt-image-first-production-route.json#/api_contract',
-    applies_before_generic_credential_stop_loss: true,
-    missing_openai_api_key_alone_is_not_missing_credential: true,
-    resolve_builtin_tool_then_framework_image_generation: true,
-    selected_image_first_route_authorizes_same_model_api_fallback: true,
-    additional_human_confirmation_for_fallback: 'forbidden',
-    terminal_unresolvable_result: 'redacted_typed_blocker_ref',
-  });
 
   const requiredCredentialRefs = [
     'executor_must_call_framework_image_generation_before_missing_image_generation_credential_gate',

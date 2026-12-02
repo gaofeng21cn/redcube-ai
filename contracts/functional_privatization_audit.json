@@ -29,7 +29,6 @@
         "agent/quality_gates/visual_authority_boundaries.md",
         "agent/quality_gates/review_export_memory.md",
         "agent/prompts/stage-quality-cycle-roles.md",
-        "contracts/artifact_locator_contract.json",
         "contracts/owner_receipt_contract.json"
       ],
       "active_callers": [
