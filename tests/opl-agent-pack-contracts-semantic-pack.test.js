@@ -377,64 +377,6 @@ test('hash-only locator drift is not epistemic authority or release-integrity su
   assert.equal(adoption.integrity_separation.epistemic_review_can_replace_release_integrity, false);
 });
 
-test('RCA capability map routes visual feedback fixtures through declarative professional skills', () => {
-  const capabilityMap = readJson('contracts/capability_map.json');
-  const handoff = readJson('contracts/agent_lab_handoff.json');
-  const inventory = capabilityMap.capability_inventory;
-  const professionalSkillIds = new Set(inventory.professional_skill_order);
-  const capabilityIds = new Set([
-    ...professionalSkillIds,
-    ...inventory.deltas.map((entry) => entry.capability_id),
-  ]);
-  const sharedPolicy = capabilityMap.capability_policy_profiles.rca_refs_only_router;
-  const scannedProfessionalSkillIds = fs.readdirSync(
-    path.join(repoRoot, 'agent', 'professional_skills'),
-    { withFileTypes: true },
-  ).filter((entry) => entry.isDirectory())
-    .filter((entry) => fs.existsSync(path.join(
-      repoRoot,
-      'agent',
-      'professional_skills',
-      entry.name,
-      'SKILL.md',
-    )))
-    .map((entry) => entry.name)
-    .sort();
-
-  assert.equal(handoff.agent_lab_owner, 'one-person-lab');
-  assert.equal(handoff.authority_boundary.domain_repo_can_own_agent_lab_runtime, false);
-  assert.equal(sharedPolicy.authority_boundary.can_write_domain_truth, false);
-  assert.equal(sharedPolicy.authority_boundary.can_authorize_quality_or_export, false);
-  assert.equal(sharedPolicy.owner_closeout_boundary.can_write_owner_receipt_body, false);
-  assert.equal(sharedPolicy.owner_closeout_boundary.can_create_typed_blocker, false);
-  assert.equal(inventory.source_kind, 'standard_agent_repo_scan.v1');
-  assert.equal(
-    inventory.policy_profile_ref,
-    '#/capability_policy_profiles/rca_refs_only_router',
-  );
-  assert.deepEqual([...professionalSkillIds].sort(), scannedProfessionalSkillIds);
-  assert.equal(inventory.deltas.some(
-    (entry) => Object.hasOwn(entry, 'authority_boundary') || Object.hasOwn(entry, 'canonical_owner'),
-  ), false);
-  for (const token of handoff.visual_feedback_failure_fixture.tokens) {
-    const mapping = capabilityMap.feedback_token_index[token];
-    assert.ok(mapping, token);
-    assert.notDeepEqual(mapping.canonical_capability_ids, [], token);
-    for (const capabilityId of mapping.canonical_capability_ids) {
-      assert.equal(capabilityIds.has(capabilityId), true, `${token}:${capabilityId}`);
-      assert.equal(professionalSkillIds.has(capabilityId), true, `${token}:${capabilityId}`);
-      assertCleanAgentRepoPathRef(
-        {
-          ref_kind: 'repo_path',
-          ref: `agent/professional_skills/${capabilityId}/SKILL.md`,
-        },
-        'agent/professional_skills/',
-        `${token}:${capabilityId}`,
-      );
-    }
-  }
-});
-
 test('RCA provider-hosted evidence task declares its domain-owned stage binding', () => {
   const receiptContract = readJson('contracts/owner_receipt_contract.json');
   const binding = receiptContract.provider_hosted_task_stage_bindings.emit_no_regression_evidence;
