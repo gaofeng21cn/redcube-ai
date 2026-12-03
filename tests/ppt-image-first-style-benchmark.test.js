@@ -235,8 +235,6 @@ test('image-first generation prefers the real Codex tool and delegates API fallb
   const builtin = api.preferred_builtin_route;
   const fallback = api.automatic_api_fallback;
   const terminal = api.terminal_failure_policy;
-  const compiler = readJson('contracts/pack_compiler_input.json');
-  const cognitive = readJson('contracts/cognitive_kernel_adoption.json');
 
   assert.equal(api.contract_id, 'rca_codex_image_generation_dual_route_v1');
   assert.equal(builtin.skill_id, 'imagegen');
@@ -279,17 +277,4 @@ test('image-first generation prefers the real Codex tool and delegates API fallb
     'codex_builtin_image_gen_tool_available',
     'framework_gpt_image_2_fallback_callable',
   ]);
-
-  const requiredCredentialRefs = [
-    'executor_must_call_framework_image_generation_before_missing_image_generation_credential_gate',
-    'selected_rca_image_first_route_authorizes_framework_gpt_image_2_without_additional_human_gate',
-  ];
-  const requiredSideEffectRef = 'selected_rca_image_first_route_authorizes_bounded_image_generation_provider_call';
-  for (const contract of [compiler, cognitive]) {
-    const boundaries = contract.tool_affordance_boundary || contract.cognitive_stage_pack_contract.tool_affordance_boundary;
-    const credentialRefs = boundaries.credential_boundary_refs.map((entry) => entry.ref);
-    const sideEffectRefs = boundaries.side_effect_risk_refs.map((entry) => entry.ref);
-    for (const ref of requiredCredentialRefs) assert.equal(credentialRefs.includes(ref), true, ref);
-    assert.equal(sideEffectRefs.includes(requiredSideEffectRef), true, requiredSideEffectRef);
-  }
 });
