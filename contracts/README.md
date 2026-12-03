@@ -1,41 +1,6 @@
 # RCA Contracts
 
-Owner: RedCube AI
-Purpose: 索引标准 Agent 的机器合同。
-State: active
-Machine boundary: JSON body 和 schema 是机器面；本文只解释 owner 和用途。
-
-## Standard Agent canonical inputs
-
-- `../opl-package.json`：`rca` 唯一包清单（`opl.package.v2`）。由 `opl pack build` 生成不可变
-  `opl-release.lock.json`，由 `opl pack link` / `carriers/codex-sync` 自动投影到 Codex。
-  RCA 持有 visual truth、review/export verdict、artifact authority、visual memory 与
-  owner receipt authority，不持有通用 runtime 或包管理器。
-- `domain_descriptor.json`：RCA domain identity 与标准 pack refs。
-- `pack_compiler_input.json`：declarative visual pack source refs。
-- `standard_agent_interface.json`：OPL compiler 可消费的标准接口声明，不含 repo-local command template。
-- `standard_agent_conformance_profile.json`：结构 admission profile。
-- `generated_surface_handoff.json`：OPL generated/hosted surface ownership；repo-local handler targets 必须为空。
-- `action_catalog.json`：RCA hosted action semantics。
-- `../agent/stages/manifest.json`：stage graph canonical source。
-
-## RCA authority and artifact contracts
-
-- `owner_receipt_contract.json`：owner receipt / typed blocker / no-regression 领域边界。
-- `artifact_locator_contract.json`、`durable_knowledge_catalog.json`：body-free locator vocabulary。
-- `stage_quality_cycle_policy.json`、`stage_artifact_kernel_adoption.json`、`stage_run_kernel_profile.json`：RCA 对 OPL StageRun 的消费约束；前者同时声明 slide content、claims、references、display、export 与 package 的 epistemic Review 依赖，hash 只作 locator/stale hint，release integrity 保持独立。
-- `foundry-agent-os-domain-kernel-manifest.json`、`capability_map.json`：领域能力与 carrier projection。
-
-## Native helper and proof contracts
-
-`runtime-program/` 只保留 RCA domain quality、PPT/native-helper 和 developer-proof contracts，例如 `python-native-helper-catalog.json`、`ppt-native-python-engine-contract.json` 与路线质量合同。它不再保存 current-program baton、product-entry、session、domain-entry、runtime package 或 Hermes adapter control plane。
-
-迁移前 `production_acceptance/` snapshot 已物理退役；历史来源通过 Git history 读取。当前 readiness 必须由 fresh hosted evidence 与 RCA owner receipt 证明。
-
-## Retired machine surfaces
-
-下列合同类别不得恢复：repo-local CLI manifest、TypeScript runtime package build graph、product-entry/session continuity、domain-handler adapter、current-program index/parts、private scheduler/runner、generic workspace/source/review/repair transport 与 package manager。
-
-## Validation
-
-最终字节必须通过 repo tests、private-platform guard、OPL interfaces/conformance、source-closure、default-callers 与 residue readback。任何 pass 都不自动授权 visual-ready 或 production-ready claim。
+RedCube AI (`rca`) 采用 `opl.package.v2` Minimal Profile：
+- 根清单：`../opl-package.json`
+- 声明式阶段图：`../agent/stages/manifest.json`
+- PPT / 视觉引擎运行契约：`runtime-program/` 与 `schemas/`

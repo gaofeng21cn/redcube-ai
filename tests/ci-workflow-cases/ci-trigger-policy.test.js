@@ -5,17 +5,14 @@ import { existsSync } from 'node:fs';
 
 import { readRepoFile, readRepoJson, repoRoot } from './shared.js';
 
-test('source CI stays on per-change and manual triggers while qualification is weekly or manual', () => {
+test('source CI stays on per-change and manual triggers without scheduled qualification polling', () => {
   const workflow = readRepoFile('.github/workflows/ci.yml');
-  const qualification = readRepoFile('.github/workflows/qualification.yml');
 
+  assert.equal(existsSync(path.join(repoRoot, '.github/workflows/qualification.yml')), false);
   assert.match(workflow, /push:\n\s+branches: \[main\]/);
   assert.match(workflow, /^  pull_request:/m);
   assert.match(workflow, /workflow_dispatch:/);
   assert.doesNotMatch(workflow, /schedule:/);
-  assert.match(qualification, /workflow_dispatch:/);
-  assert.match(qualification, /schedule:\n\s+- cron:\s*['"]17 19 \* \* 0['"]/);
-  assert.doesNotMatch(qualification, /pull_request:/);
   assert.match(
     workflow,
     /concurrency:\n\s+group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\n\s+cancel-in-progress: true/,

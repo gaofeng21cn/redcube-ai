@@ -5,7 +5,6 @@ import { readRepoFile, readRepoJson } from './shared.js';
 
 test('native PPT Linux proof environment is documented without adding a desktop-app fallback', () => {
   const dockerfile = readRepoFile('tools/native-ppt-proof/Dockerfile');
-  const workflow = readRepoFile('.github/workflows/qualification.yml');
   const installScript = readRepoFile('tools/native-ppt-proof/install-deps.sh');
   const runner = readRepoFile('tools/native-ppt-proof/run.sh');
 
@@ -26,7 +25,6 @@ test('native PPT Linux proof environment is documented without adding a desktop-
   assert.match(runner, /cache_dir=\$proof_cache_root\/pytest-cache/);
   assert.match(runner, /UV_PROJECT_ENVIRONMENT="\$proof_cache_root\/uv-project-venv"/);
   assert.match(runner, /REDCUBE_NATIVE_PPT_RENDERER_AUTO_INSTALL="\$renderer_auto_install"/);
-  assert.match(workflow, /tools\/native-ppt-proof\/run\.sh --output-dir artifacts\/native-ppt-proof/);
   assert.match(installScript, /brew install --cask libreoffice/);
   assert.match(installScript, /brew install poppler/);
   assert.match(installScript, /apt-get install -y --no-install-recommends libreoffice poppler-utils fonts-noto-cjk/);
@@ -70,7 +68,6 @@ test('native PPT proof contract covers hosted and container CI triggers', () => 
   const contract = readRepoJson('tools/native-ppt-proof/ci-contract.json');
   const laneContract = readRepoJson('contracts/runtime-program/ppt-native-authoring-proof-lane.json');
   const runner = readRepoFile('tools/native-ppt-proof/run.sh');
-  const workflow = readRepoFile('.github/workflows/qualification.yml');
 
   assert.equal(contract.schema_version, 'native_ppt_proof_ci_contract.v2');
   assert.equal(contract.default_quality_lane.runs_true_renderer, false);
@@ -104,14 +101,6 @@ test('native PPT proof contract covers hosted and container CI triggers', () => 
   assert.deepEqual(laneContract.candidate_route_model.runnable_routes, ['author_pptx_native', 'repair_pptx_native']);
   assert.match(runner, /ppt-native-authoring-proof-lane\.json/);
   assert.match(runner, /candidate_route_model/);
-  assert.match(workflow, /schedule:/);
-  assert.doesNotMatch(workflow, /pull_request:/);
-  assert.match(workflow, /native-ppt-proof:\n[\s\S]*?uses:\s*astral-sh\/setup-uv@[0-9a-f]{40}(?:\s+# v10\.0\.1)?[\s\S]*?enable-cache:\s*true[\s\S]*?cache-dependency-glob:\s*['"]uv\.lock['"]/);
-  assert.match(workflow, /native-ppt-proof-playwright-\$\{\{ runner\.os \}\}-\$\{\{ hashFiles\('uv\.lock'\) \}\}/);
-  assert.match(workflow, /image-native-ppt-proof:/);
-  assert.match(workflow, /docker build --file tools\/native-ppt-proof\/Dockerfile --tag redcube-native-ppt-proof \./);
-  assert.match(workflow, /docker run --rm redcube-native-ppt-proof/);
-  assert.match(workflow, /tools\/native-ppt-proof\/run\.sh --skip-system-deps --output-dir artifacts\/image-native-ppt-proof/);
   assert.match(runner, /artifact-index\.json/);
   assert.match(runner, /proof-artifact-index\.ts --profile native-ppt/);
 });

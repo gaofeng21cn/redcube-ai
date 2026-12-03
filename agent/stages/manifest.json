@@ -3,8 +3,6 @@
   "version": "opl-standard-agent-declarative-stage-manifest.v1",
   "target_domain_id": "redcube_ai",
   "owner": "redcube_ai",
-  "quality_governance_profile_ref": "contracts/opl-framework/official-knowledge-deliverable-quality-profile.json",
-  "meta_review_policy_ref": "contracts/stage_quality_cycle_policy.json#/meta_review_policy",
   "stages": [
     {
       "stage_id": "source_intake",
@@ -24,7 +22,6 @@
         "agent/quality_gates/visual_authority_boundaries.md",
         "agent/quality_gates/source_and_truth.md"
       ],
-      "stage_quality_cycle_policy_ref": "contracts/stage_quality_cycle_policy.json#/stage_policies/source_intake",
       "allowed_action_refs": [
         "invoke_product_entry"
       ],
@@ -61,7 +58,6 @@
         "agent/quality_gates/visual_authority_boundaries.md",
         "agent/quality_gates/communication_and_direction.md"
       ],
-      "stage_quality_cycle_policy_ref": "contracts/stage_quality_cycle_policy.json#/stage_policies/communication_strategy",
       "allowed_action_refs": [
         "invoke_product_entry"
       ],
@@ -98,7 +94,6 @@
         "agent/quality_gates/visual_authority_boundaries.md",
         "agent/quality_gates/communication_and_direction.md"
       ],
-      "stage_quality_cycle_policy_ref": "contracts/stage_quality_cycle_policy.json#/stage_policies/visual_direction",
       "allowed_action_refs": [
         "invoke_product_entry"
       ],
@@ -135,7 +130,6 @@
         "agent/quality_gates/visual_authority_boundaries.md",
         "agent/quality_gates/artifact_authority.md"
       ],
-      "stage_quality_cycle_policy_ref": "contracts/stage_quality_cycle_policy.json#/stage_policies/artifact_creation",
       "allowed_action_refs": [
         "invoke_product_entry",
         "run_image_ppt_proof",
@@ -175,7 +169,6 @@
         "agent/quality_gates/visual_authority_boundaries.md",
         "agent/quality_gates/review_export_memory.md"
       ],
-      "stage_quality_cycle_policy_ref": "contracts/stage_quality_cycle_policy.json#/stage_policies/review_and_revision",
       "allowed_action_refs": [
         "invoke_product_entry"
       ],
@@ -214,7 +207,6 @@
         "agent/quality_gates/artifact_authority.md",
         "agent/quality_gates/review_export_memory.md"
       ],
-      "stage_quality_cycle_policy_ref": "contracts/stage_quality_cycle_policy.json#/stage_policies/package_and_handoff",
       "handoff_review_boundary": {
         "artifact_effect": "new_or_transformed_reviewable_bytes",
         "freezes_canonical_artifact_bytes": true,

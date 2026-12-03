@@ -13,7 +13,6 @@ export type VerifyStep = Readonly<
   | { kind: 'build' }
   | { kind: 'typecheck' }
   | { kind: 'test-group'; group: string }
-  | { kind: 'private-platform-readback'; output: string }
 >;
 export type VerifyLanePlan = Readonly<{
   lane: string;
@@ -26,16 +25,11 @@ const TEST_REGISTRY: readonly TestRegistryEntry[] = Object.freeze([
   { file: 'tests/image-ppt-proof-runner.test.js', lane: 'meta' },
   { file: 'tests/image-generation-runtime.test.js', lane: 'meta', smoke: true, fast: true },
   { file: 'tests/native-ppt-proof-fixture-contract.test.js', lane: 'meta' },
-  { file: 'tests/opl-agent-pack-contracts-semantic-pack.test.js', lane: 'meta', smoke: true, fast: true },
-  { file: 'tests/opl-agent-package-manifest.test.js', lane: 'meta', smoke: true, fast: true },
   { file: 'tests/ppt-image-first-style-benchmark.test.js', lane: 'meta', fast: true },
   { file: 'tests/ppt-style-profile-catalog.test.js', lane: 'meta', fast: true },
   { file: 'tests/image-deck-export.test.js', lane: 'integration', smoke: true, fast: true },
   { file: 'tests/ppt-review-evidence.test.js', lane: 'meta', smoke: true, fast: true },
   { file: 'tests/python-native-helper-catalog.test.js', lane: 'meta', smoke: true, fast: true },
-  { file: 'tests/rca-functional-audit-retirement.test.js', lane: 'meta', smoke: true, fast: true },
-  { file: 'tests/rca-private-platform-retirement-readback.test.js', lane: 'meta', smoke: true, fast: true },
-  { file: 'tests/rca-source-truth-refs-contract.test.js', lane: 'meta', smoke: true, fast: true },
   { file: 'tests/test-workspace-lifecycle.test.js', lane: 'meta' },
   { file: 'tests/block-content-fit-review.test.js', lane: 'integration' },
   { file: 'tests/block-content-fit-review-surface-children.test.js', lane: 'integration' },
@@ -93,15 +87,10 @@ export function buildTestGroups(): TestGroups {
   };
 }
 
-const VERIFY_LANE_ALIASES: Readonly<Record<string, string>> = Object.freeze({
-  'private-platform': 'private-platform:strict',
-  'private-platform-strict': 'private-platform:strict',
-});
+const VERIFY_LANE_ALIASES: Readonly<Record<string, string>> = Object.freeze({});
 
 const SPECIAL_VERIFY_LANES = Object.freeze([
   'ci',
-  'private-platform:readback',
-  'private-platform:strict',
 ]);
 
 export function normalizeVerifyLane(lane: string = 'smoke'): string {
@@ -137,8 +126,6 @@ export function buildVerifyLanePlan(lane: string = 'smoke'): VerifyLanePlan {
       { kind: 'test-group', group: 'fast' },
       { kind: 'test-group', group: 'meta:ci' },
     ],
-    'private-platform:readback': [{ kind: 'private-platform-readback', output: 'stdout' }],
-    'private-platform:strict': [{ kind: 'private-platform-readback', output: '/tmp/redcube-ai-private-platform-retirement.json' }],
   };
 
   if (Object.hasOwn(specialPlans, normalizedLane)) {

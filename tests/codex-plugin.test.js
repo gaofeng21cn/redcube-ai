@@ -35,25 +35,14 @@ test('v2 primary skill, branding icon, and Codex metadata stay canonical without
   assert.match(skillText, /^name: redcube-ai$/m);
 });
 
-test('hosted RCA stage manifest and action catalog resolve cleanly from canonical sources', () => {
+test('hosted RCA stage manifest resolves cleanly from opl-package.json', () => {
   const manifest = readJson(manifestPath);
-  const actionCatalog = readJson(path.join(repoRoot, 'contracts', 'action_catalog.json'));
-  const domainDescriptor = readJson(path.join(repoRoot, manifest.provides.agent.stages_ref === 'agent/stages/manifest.json'
-    ? 'contracts/domain_descriptor.json'
-    : manifest.provides.agent.stages_ref));
-
-  assert.equal(domainDescriptor.package_id, 'rca');
-  const stageManifestRefs = new Set(actionCatalog.actions.map(
-    ({ execution_binding }) => execution_binding.stage_manifest_ref,
-  ));
-  assert.deepEqual([...stageManifestRefs], ['agent/stages/manifest.json']);
-  for (const stageManifestRef of stageManifestRefs) {
-    const stageManifestPath = path.join(repoRoot, stageManifestRef);
-    const stageManifest = readJson(stageManifestPath);
-    assert.equal(existsSync(stageManifestPath), true);
-    for (const stage of stageManifest.stages) {
-      assert.equal(existsSync(path.join(repoRoot, stage.policy_ref)), true, stage.policy_ref);
-    }
+  assert.equal(manifest.identity.id, 'rca');
+  const stageManifestPath = path.join(repoRoot, manifest.provides.agent.stages_ref);
+  assert.equal(existsSync(stageManifestPath), true);
+  const stageManifest = readJson(stageManifestPath);
+  for (const stage of stageManifest.stages) {
+    assert.equal(existsSync(path.join(repoRoot, stage.policy_ref)), true, stage.policy_ref);
   }
 });
 

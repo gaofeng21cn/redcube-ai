@@ -1,4 +1,3 @@
-import { closeSync, openSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import type { SpawnSyncOptions } from 'node:child_process';
 import process from 'node:process';
@@ -12,8 +11,6 @@ import {
 import { ensureRepoTempEnvironment } from './verification-runtime.ts';
 
 ensureRepoTempEnvironment('scripts/verify-lane.ts', process.argv.slice(2));
-
-type PrivatePlatformReadbackStep = Extract<VerifyStep, { kind: 'private-platform-readback' }>;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -49,30 +46,6 @@ function npmRun(script: string, args: readonly string[] = [], options: SpawnSync
   run('npm', ['run', '--silent', script, ...args], options);
 }
 
-function runBuildToLog(logFile: string): void {
-  const stdoutFd = openSync(logFile, 'w');
-  try {
-    npmRun('build', [], {
-      stdio: ['ignore', stdoutFd, 'inherit'],
-    });
-  } finally {
-    closeSync(stdoutFd);
-  }
-}
-
-async function runPrivatePlatformReadback({ output }: PrivatePlatformReadbackStep): Promise<void> {
-  runBuildToLog('/tmp/redcube-ai-private-platform-readback-build.log');
-
-  const { buildPrivatePlatformSourceGuardReadback } = await import('./check-private-platform-retirement.ts');
-  const payload = `${JSON.stringify(buildPrivatePlatformSourceGuardReadback(), null, 2)}\n`;
-  if (output === 'stdout') {
-    process.stdout.write(payload);
-    return;
-  }
-
-  writeFileSync(output, payload);
-}
-
 async function runStep(step: VerifyStep, forwardedArgs: readonly string[]): Promise<void> {
   if (step.kind === 'build') {
     npmRun('build');
@@ -88,13 +61,6 @@ async function runStep(step: VerifyStep, forwardedArgs: readonly string[]): Prom
       step.group,
       ...forwardedArgs,
     ]);
-    return;
-  }
-  if (step.kind === 'private-platform-readback') {
-    if (forwardedArgs.length > 0) {
-      throw new Error('private-platform readback does not accept forwarded node test arguments');
-    }
-    await runPrivatePlatformReadback(step);
     return;
   }
   const unsupportedStep: never = step;
