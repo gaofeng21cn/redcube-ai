@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="assets/branding/redcube-ai-logo.png" alt="RedCube AI logo" width="132" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/redcube-ai-logo-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/redcube-ai-logo.png" />
+    <img src="assets/branding/redcube-ai-logo.png" alt="RedCube AI logo" width="132" />
+  </picture>
 </p>
 
 <p align="center"><strong>English</strong> | <a href="./README.zh-CN.md">中文</a></p>
