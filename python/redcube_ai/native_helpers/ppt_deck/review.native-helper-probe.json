@@ -14,7 +14,7 @@
         "slot_id": "collect_review_artifact_write",
         "source_ref": "review.py",
         "symbol": "collect_review",
-        "source_digest": "sha256:f6419d5690017340c89f5452776d5c444849388efd3e584932d79aa568c678ca",
+        "source_digest": "sha256:cfffa57f49cc6518ec2ceace7f0d2b8fb7b2b81ca1e52943680cb5700773baaf",
         "effect_kind": "filesystem_write",
         "target_policy": "declared_artifact_write_slot",
         "allowed_targets": []
