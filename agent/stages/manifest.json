@@ -3,10 +3,26 @@
   "version": "opl-standard-agent-declarative-stage-manifest.v1",
   "target_domain_id": "redcube_ai",
   "owner": "redcube_ai",
+  "execution_tracks": {
+    "express_deck": [
+      "communication_strategy",
+      "artifact_creation",
+      "review_and_revision"
+    ],
+    "full_visual_campaign": [
+      "source_intake",
+      "communication_strategy",
+      "visual_direction",
+      "artifact_creation",
+      "review_and_revision",
+      "package_and_handoff"
+    ]
+  },
   "stages": [
     {
       "stage_id": "source_intake",
       "stage_kind": "intake",
+      "role": "producer",
       "title": "Source intake",
       "display_names": {
         "en-US": "Source intake",
@@ -46,6 +62,7 @@
     {
       "stage_id": "communication_strategy",
       "stage_kind": "planning",
+      "role": "producer",
       "title": "Communication strategy",
       "display_names": {
         "en-US": "Communication strategy",
@@ -55,7 +72,8 @@
       "policy_ref": "agent/stages/communication_strategy.md",
       "prompt_ref": "agent/prompts/communication_strategy.md",
       "knowledge_refs": [
-        "agent/knowledge/communication_visual_direction.md"
+        "agent/knowledge/communication_visual_direction.md",
+        "agent/knowledge/slide_assertion_exemplars.md"
       ],
       "quality_gate_refs": [
         "agent/quality_gates/visual_authority_boundaries.md",
@@ -86,6 +104,7 @@
     {
       "stage_id": "visual_direction",
       "stage_kind": "planning",
+      "role": "producer",
       "title": "Visual direction",
       "display_names": {
         "en-US": "Visual direction",
@@ -95,7 +114,8 @@
       "policy_ref": "agent/stages/visual_direction.md",
       "prompt_ref": "agent/prompts/visual_direction.md",
       "knowledge_refs": [
-        "agent/knowledge/communication_visual_direction.md"
+        "agent/knowledge/communication_visual_direction.md",
+        "agent/knowledge/slide_assertion_exemplars.md"
       ],
       "quality_gate_refs": [
         "agent/quality_gates/visual_authority_boundaries.md",
@@ -126,6 +146,7 @@
     {
       "stage_id": "artifact_creation",
       "stage_kind": "creation",
+      "role": "producer",
       "title": "Artifact creation",
       "display_names": {
         "en-US": "Artifact creation",
@@ -135,7 +156,8 @@
       "policy_ref": "agent/stages/artifact_creation.md",
       "prompt_ref": "agent/prompts/artifact_creation.md",
       "knowledge_refs": [
-        "agent/knowledge/artifact_and_export_authority.md"
+        "agent/knowledge/artifact_and_export_authority.md",
+        "agent/knowledge/slide_assertion_exemplars.md"
       ],
       "quality_gate_refs": [
         "agent/quality_gates/visual_authority_boundaries.md",
@@ -166,12 +188,14 @@
       ],
       "tool_refs": [
         "python/redcube_ai/native_helpers/ppt_deck/export.py",
+        "python/redcube_ai/native_helpers/ppt_deck/layout_audit.py",
         "agent/tools/generate-image.mjs"
       ]
     },
     {
       "stage_id": "review_and_revision",
       "stage_kind": "review",
+      "role": "reviewer",
       "stage_role": "cross_stage_meta_review",
       "title": "Review and revision",
       "display_names": {
@@ -182,7 +206,8 @@
       "policy_ref": "agent/stages/review_and_revision.md",
       "prompt_ref": "agent/prompts/review_and_revision.md",
       "knowledge_refs": [
-        "agent/knowledge/review_export_memory.md"
+        "agent/knowledge/review_export_memory.md",
+        "agent/knowledge/slide_assertion_exemplars.md"
       ],
       "quality_gate_refs": [
         "agent/quality_gates/visual_authority_boundaries.md",
@@ -215,6 +240,7 @@
     {
       "stage_id": "package_and_handoff",
       "stage_kind": "packaging",
+      "role": "producer",
       "title": "Package and handoff",
       "display_names": {
         "en-US": "Package and handoff",

@@ -56,3 +56,8 @@ Authority boundary:
 - OPL can schedule attempts and hold runtime refs.
 - RCA owns artifact mutation authorization and canonical artifact authority.
 - OPL owns quality-cycle Attempt scheduling and budget accounting; RCA owns the professional sequence, review verdict, repair target, and artifact lineage.
+
+## v2.1 Assertion-Evidence Calibration & Inline Geometric Self-Repair
+
+- **Assertion-Evidence & Density Budget**: Follow `agent/knowledge/slide_assertion_exemplars.md`. Every content slide must lead with a concrete takeaway headline (<= 18 CJK chars / <= 12 English words), enforce whitespace >= 30%, and vary visual layouts across consecutive slides.
+- **Mandatory Pre-Handoff `layout_audit.py` Pass (L0 Floor)**: Immediately after generating any `.pptx` artifact in this stage, run `python3 python/redcube_ai/native_helpers/ppt_deck/layout_audit.py <output.pptx>`. Fix any bounding-box overlap, slide-edge overflow, or sub-minimum font size in-place before handing off to review; opportunistically run LibreOffice/PDF raster preview when available on the host (L2 Ceiling).

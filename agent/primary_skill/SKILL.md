@@ -108,6 +108,7 @@ Load the contract or professional resource for the selected action and stage,
 and reuse accepted refs while their source, user constraints, and scope remain current.
 
 - `agent/stages/manifest.json`
+- `agent/knowledge/slide_assertion_exemplars.md`
 - `contracts/runtime-program/ppt-image-first-production-route.json`
 - `agent/professional_skills/rca-ppt-page-author/SKILL.md`
 - `agent/professional_skills/rca-ppt-reviewer/SKILL.md`
@@ -150,3 +151,9 @@ Framework provides shared version checks, scoped snapshots and recoverable
 write mechanics. Apply accepted updates to the original source and use the new
 version in the next task. Private experience requires explicit review and
 de-identification before entering the distributable product knowledge.
+
+## Elastic Execution Tracks & Inline Layout Audit (v2.1)
+
+- **Express Deck / Card Track (`express_deck`)**: For concise 5–8 slide briefings or rapid Xiaohongshu card sets, run `communication_strategy` -> `artifact_creation` -> `review_and_revision` with `agent/knowledge/slide_assertion_exemplars.md` and inline `layout_audit.py` verification.
+- **Full Visual Campaign Track (`full_visual_campaign`)**: Run all 6 stages from `source_intake` to `package_and_handoff`.
+- **Elastic Environment Support**: Zero-dependency OOXML geometric verification guarantees overlap-free `.pptx` deliverables anywhere; automatically upgrades to rendered visual inspection when `LibreOffice` / headless Chromium are installed.
