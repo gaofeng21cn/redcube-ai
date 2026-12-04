@@ -47,7 +47,7 @@ export function discoverRootTestFiles({
 } = {}): string[] {
   const directoryEntries = entries ?? readdirSync(path.resolve(testsDir));
   return directoryEntries
-    .filter((entry) => entry.endsWith('.test.js') || entry.endsWith('.test.ts'))
+    .filter((entry) => entry.endsWith('.test.js') || entry.endsWith('.test.mjs') || entry.endsWith('.test.ts'))
     .map((entry) => `${testsDir}/${entry}`)
     .sort();
 }

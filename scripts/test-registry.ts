@@ -1,4 +1,6 @@
-type TestFile = `tests/${string}.test.${'js' | 'ts'}`;
+import { discoverRootTestFiles } from './run-test-group-lib.ts';
+
+type TestFile = `tests/${string}.test.${'js' | 'mjs' | 'ts'}`;
 
 const TEST_LANES = Object.freeze(['meta', 'integration'] as const);
 type TestLane = (typeof TEST_LANES)[number];
@@ -45,14 +47,25 @@ const TEST_REGISTRY: readonly TestRegistryEntry[] = Object.freeze([
   { file: 'tests/ppt-native-python-system-map-layouts.test.js', lane: 'integration' },
   { file: 'tests/ppt-native-python-text-safety.test.js', lane: 'integration' },
   { file: 'tests/ppt-native-template-preservation.test.js', lane: 'integration' },
+  { file: 'tests/pptx-layout-audit.test.js', lane: 'integration', fast: true },
 ]);
 
+function autoDiscoveredUnregisteredTests(): TestFile[] {
+  const registered = new Set<string>(TEST_REGISTRY.map((entry) => entry.file));
+  try {
+    return discoverRootTestFiles().filter((file): file is TestFile => !registered.has(file));
+  } catch {
+    return [];
+  }
+}
+
 export function rootPartitionFiles(): TestFile[] {
-  return TEST_REGISTRY.map((entry) => entry.file);
+  return [...TEST_REGISTRY.map((entry) => entry.file), ...autoDiscoveredUnregisteredTests()];
 }
 
 function primaryLaneFiles(lane: TestLane): TestFile[] {
-  return TEST_REGISTRY.filter((entry) => entry.lane === lane).map((entry) => entry.file);
+  const base = TEST_REGISTRY.filter((entry) => entry.lane === lane).map((entry) => entry.file);
+  return lane === 'integration' ? [...base, ...autoDiscoveredUnregisteredTests()] : base;
 }
 
 function taggedFiles(tag: 'smoke' | 'fast'): TestFile[] {
@@ -159,7 +172,7 @@ export function assertValidTestRegistry({
     if (!TEST_LANES.includes(entry.lane)) {
       throw new Error(`测试注册项 lane 无效: ${entry.file} -> ${entry.lane}`);
     }
-    if (!/^tests\/[^/]+\.test\.(?:js|ts)$/.test(entry.file)) {
+    if (!/^tests\/[^/]+\.test\.(?:js|mjs|ts)$/.test(entry.file)) {
       throw new Error(`测试注册表只接受根级测试文件: ${entry.file}`);
     }
   }

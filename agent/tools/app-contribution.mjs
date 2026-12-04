@@ -1,44 +1,65 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const RESPONSE_SCHEMA = 'opl-package-app-contribution-response.v1';
-const REQUEST_SCHEMA = 'opl-package-app-contribution-request.v1';
+async function loadGuestSdk() {
+  try {
+    return await import('@opl/guest-sdk');
+  } catch {
+    const candidates = [
+      process.env.OPL_NODE_SDK_ENTRY,
+      path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../one-person-lab/sdks/node-client/src/index.mjs'),
+    ].filter(Boolean);
+    for (const candidate of candidates) {
+      if (fs.existsSync(candidate)) {
+        return await import(pathToFileURL(candidate).href);
+      }
+    }
+    return null;
+  }
+}
+
+const guestSdk = await loadGuestSdk();
+const RESPONSE_SCHEMA = guestSdk?.RESPONSE_SCHEMA_VERSION ?? 'opl-package-app-contribution-response.v1';
+const REQUEST_SCHEMA = guestSdk?.REQUEST_SCHEMA_VERSION ?? 'opl-package-app-contribution-request.v1';
 const PROJECT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-function isWithin(rootDir, targetPath) {
+const isWithin = guestSdk?.isWithinDirectory ?? ((rootDir, targetPath) => {
   const rel = path.relative(rootDir, targetPath);
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
-}
+});
 
-function resolveContainedPath(workspaceRoot, targetPath) {
-  if (!fs.existsSync(targetPath)) return null;
-  let realTarget;
-  try {
-    realTarget = fs.realpathSync(targetPath);
-  } catch {
-    return null;
-  }
-  return isWithin(workspaceRoot, realTarget) ? realTarget : null;
-}
+const resolveContainedPath = guestSdk
+  ? (workspaceRoot, targetPath) => guestSdk.resolveContainedPath(workspaceRoot, targetPath, { mustExist: true })
+  : (workspaceRoot, targetPath) => {
+      if (!fs.existsSync(targetPath)) return null;
+      try {
+        const realTarget = fs.realpathSync(targetPath);
+        return isWithin(workspaceRoot, realTarget) ? realTarget : null;
+      } catch {
+        return null;
+      }
+    };
 
-function readJsonSafe(filePath, workspaceRoot) {
-  const safePath = resolveContainedPath(workspaceRoot, filePath);
-  if (!safePath) return null;
-  try {
-    if (!fs.statSync(safePath).isFile()) return null;
-    return JSON.parse(fs.readFileSync(safePath, 'utf8'));
-  } catch {
-    return null;
-  }
-}
+const readJsonSafe = guestSdk
+  ? (filePath, workspaceRoot) => guestSdk.readContainedJson(workspaceRoot, filePath)
+  : (filePath, workspaceRoot) => {
+      const safePath = resolveContainedPath(workspaceRoot, filePath);
+      if (!safePath) return null;
+      try {
+        if (!fs.statSync(safePath).isFile()) return null;
+        return JSON.parse(fs.readFileSync(safePath, 'utf8'));
+      } catch {
+        return null;
+      }
+    };
 
 function hasTraversalSegment(rawPath) {
   return rawPath.split(/[\\/]+/).includes('..');
 }
 
-function resolveRealDirectory(dirPath) {
+const resolveRealDirectory = guestSdk?.resolveRealDirectory ?? ((dirPath) => {
   if (typeof dirPath !== 'string') return null;
   const trimmed = dirPath.trim();
   if (!trimmed || trimmed.includes('\0')) return null;
@@ -50,7 +71,7 @@ function resolveRealDirectory(dirPath) {
   } catch {
     return null;
   }
-}
+});
 
 function resolveWorkspaceRoot(input) {
   const rawExplicit = input.workspace_root ?? input.workspaceRoot ?? input.workspace_path;
