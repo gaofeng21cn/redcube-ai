@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import json
+import os
 import statistics
 import sys
 from pathlib import Path
@@ -26,6 +27,55 @@ from redcube_ai.native_helpers.ppt_deck.review_slide import review_slide, summar
 CHROME_CANDIDATES = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 ]
+
+
+def _find_playwright_cache_binaries(prefix: str, rel_paths: List[Tuple[str, ...]]) -> List[str]:
+    found: List[str] = []
+    home = Path.home()
+    for cache_dir in (home / "Library" / "Caches" / "ms-playwright", home / ".cache" / "ms-playwright"):
+        if not cache_dir.is_dir():
+            continue
+        dirs = [entry for entry in cache_dir.iterdir() if entry.is_dir() and entry.name.startswith(prefix)]
+
+        def _rev_key(entry: Path) -> Tuple[int, str]:
+            suffix = entry.name[len(prefix):]
+            return (int(suffix) if suffix.isdigit() else 0, entry.name)
+
+        for entry in sorted(dirs, key=_rev_key, reverse=True):
+            for parts in rel_paths:
+                candidate = entry.joinpath(*parts)
+                if candidate.is_file():
+                    found.append(str(candidate))
+    return found
+
+
+def resolve_browser_candidates() -> List[str]:
+    """Resolve automation browsers before falling back to system Google Chrome."""
+    home = Path.home()
+    raw_candidates: List[str] = []
+    env_chrome = os.environ.get("CHROME_PATH", "").strip()
+    if env_chrome:
+        raw_candidates.append(env_chrome)
+    raw_candidates.append(str(home / ".local" / "share" / "automation-browsers" / "chrome-headless-shell" / "chrome-headless-shell"))
+    raw_candidates.extend(_find_playwright_cache_binaries("chromium_headless_shell-", [
+        ("chrome-headless-shell-mac-arm64", "chrome-headless-shell"),
+        ("chrome-headless-shell-mac-x64", "chrome-headless-shell"),
+        ("chrome-headless-shell-linux", "chrome-headless-shell"),
+        ("chrome-linux", "headless_shell"),
+    ]))
+    raw_candidates.append(str(home / ".local" / "share" / "automation-browsers" / "Google Chrome for Testing.app" / "Contents" / "MacOS" / "Google Chrome for Testing"))
+    raw_candidates.extend(_find_playwright_cache_binaries("chromium-", [
+        ("chrome-mac-arm64", "Google Chrome for Testing.app", "Contents", "MacOS", "Google Chrome for Testing"),
+        ("chrome-mac-x64", "Google Chrome for Testing.app", "Contents", "MacOS", "Google Chrome for Testing"),
+        ("chrome-linux64", "chrome"),
+        ("chrome-linux", "chrome"),
+    ]))
+    raw_candidates.extend(CHROME_CANDIDATES)
+    deduped: List[str] = []
+    for candidate in raw_candidates:
+        if candidate and candidate not in deduped and Path(candidate).is_file():
+            deduped.append(candidate)
+    return deduped
 
 
 def fail(message: str) -> None:
@@ -63,13 +113,17 @@ async def collect_review(args: argparse.Namespace) -> Dict[str, Any]:
             browser = await playwright.chromium.launch()
         except Exception as exc:
             launch_errors.append(str(exc))
-            for candidate in CHROME_CANDIDATES:
-                if Path(candidate).is_file():
-                    # macOS system Chrome otherwise creates a signed app clone
-                    # for each launch, which can survive an interrupted review.
-                    launch_args = ['--disable-features=MacAppCodeSignClone'] if sys.platform == 'darwin' else []
+            for candidate in resolve_browser_candidates():
+                launch_args = (
+                    ['--disable-features=MacAppCodeSignClone']
+                    if sys.platform == 'darwin' and Path(candidate).name.startswith('Google Chrome')
+                    else []
+                )
+                try:
                     browser = await playwright.chromium.launch(executable_path=candidate, args=launch_args)
                     break
+                except Exception as cand_exc:
+                    launch_errors.append(f"{candidate}: {cand_exc}")
         if browser is None:
             fail("无法启动浏览器进行截图: " + " | ".join(launch_errors))
         context = await browser.new_context(
