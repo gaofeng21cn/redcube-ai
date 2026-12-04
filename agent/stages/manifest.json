@@ -38,6 +38,9 @@
       "policy_refs": [
         "agent/policies/visual-authority-policy.md",
         "agent/policies/markdown-route-policy.md"
+      ],
+      "skill_refs": [
+        "agent/professional_skills/rca-template-profiler/SKILL.md"
       ]
     },
     {
@@ -74,6 +77,10 @@
       "policy_refs": [
         "agent/policies/visual-authority-policy.md",
         "agent/policies/markdown-route-policy.md"
+      ],
+      "skill_refs": [
+        "agent/professional_skills/rca-ppt-story-architect/SKILL.md",
+        "agent/professional_skills/rca-xhs-content-strategist/SKILL.md"
       ]
     },
     {
@@ -110,6 +117,10 @@
       "policy_refs": [
         "agent/policies/visual-authority-policy.md",
         "agent/policies/markdown-route-policy.md"
+      ],
+      "skill_refs": [
+        "agent/professional_skills/rca-ppt-visual-director/SKILL.md",
+        "agent/professional_skills/rca-native-ppt-designer/SKILL.md"
       ]
     },
     {
@@ -148,6 +159,14 @@
       "policy_refs": [
         "agent/policies/visual-authority-policy.md",
         "agent/policies/markdown-route-policy.md"
+      ],
+      "skill_refs": [
+        "agent/professional_skills/rca-ppt-page-author/SKILL.md",
+        "agent/professional_skills/rca-native-ppt-designer/SKILL.md"
+      ],
+      "tool_refs": [
+        "python/redcube_ai/native_helpers/ppt_deck/export.py",
+        "agent/tools/generate-image.mjs"
       ]
     },
     {
@@ -185,6 +204,12 @@
       "policy_refs": [
         "agent/policies/visual-authority-policy.md",
         "agent/policies/markdown-route-policy.md"
+      ],
+      "skill_refs": [
+        "agent/professional_skills/rca-ppt-reviewer/SKILL.md"
+      ],
+      "tool_refs": [
+        "python/redcube_ai/native_helpers/ppt_deck/layout_audit.py"
       ]
     },
     {
@@ -227,6 +252,13 @@
       "policy_refs": [
         "agent/policies/visual-authority-policy.md",
         "agent/policies/markdown-route-policy.md"
+      ],
+      "skill_refs": [
+        "agent/professional_skills/rca-visual-memory-curator/SKILL.md"
+      ],
+      "tool_refs": [
+        "python/redcube_ai/native_helpers/ppt_deck/export.py",
+        "python/redcube_ai/native_helpers/ppt_deck/layout_audit.py"
       ]
     }
   ],

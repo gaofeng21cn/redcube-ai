@@ -1,0 +1,39 @@
+#!/usr/bin/env sh
+set -eu
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+REPO_ROOT="$(CDPATH= cd -- "${SCRIPT_DIR}/.." && pwd)"
+export PATH="/opt/homebrew/bin:/usr/local/bin:${HOME}/.bun/bin:${HOME}/.local/bin:${PATH:-/usr/bin:/bin}"
+
+find_node() {
+  for cand in \
+    "${OPL_NODE_BIN:-}" \
+    "/opt/homebrew/bin/node" \
+    "/usr/local/bin/node" \
+    "$(command -v node 2>/dev/null || true)"; do
+    if [ -n "${cand}" ] && [ -x "${cand}" ]; then
+      printf '%s\n' "${cand}"
+      return 0
+    fi
+  done
+  if [ -d "${HOME}/.nvm/versions/node" ]; then
+    nvm_node="$(ls -1d "${HOME}"/.nvm/versions/node/*/bin/node 2>/dev/null | tail -n 1 || true)"
+    if [ -n "${nvm_node}" ] && [ -x "${nvm_node}" ]; then
+      printf '%s\n' "${nvm_node}"
+      return 0
+    fi
+  fi
+  if [ -x "${HOME}/.bun/bin/bun" ]; then
+    printf '%s\n' "${HOME}/.bun/bin/bun"
+    return 0
+  fi
+  return 1
+}
+
+NODE_BIN="$(find_node || true)"
+if [ -z "${NODE_BIN}" ]; then
+  echo '{"state":"unavailable","reason":"node_runtime_not_found"}'
+  exit 0
+fi
+
+exec "${NODE_BIN}" "${REPO_ROOT}/agent/tools/app-contribution.mjs" "$@"

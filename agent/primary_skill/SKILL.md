@@ -17,7 +17,7 @@ Canonical OPL Agent and Package id is `rca`; `redcube-ai` is the repository, Cod
 
 ## Action Routing
 
-Use only the public actions declared in `contracts/action_catalog.json`:
+Use only the public actions declared in `agent/stages/manifest.json`:
 
 - `invoke_product_entry`: normal entry for a complete visual deliverable. Use this by default.
 - `run_image_ppt_proof`: focused image-first PPT proof beginning at `artifact_creation`; use only when the request is specifically for that proof lane.
@@ -107,11 +107,8 @@ Resolve these refs from the installed RCA package root (linked or installed via 
 Load the contract or professional resource for the selected action and stage,
 and reuse accepted refs while their source, user constraints, and scope remain current.
 
-- `contracts/action_catalog.json`
 - `agent/stages/manifest.json`
 - `contracts/runtime-program/ppt-image-first-production-route.json`
-- `contracts/stage_quality_cycle_policy.json`
-- `contracts/owner_receipt_contract.json`
 - `agent/professional_skills/rca-ppt-page-author/SKILL.md`
 - `agent/professional_skills/rca-ppt-reviewer/SKILL.md`
 - `docs/project.md`
@@ -125,7 +122,7 @@ authorized workspace/project context. The hosted StageRun binds one exact
 snapshot for producer, reviewer and repair roles. Cite selected knowledge IDs,
 scopes and digests; a frozen snapshot records what this task used.
 
-The product catalog at contracts/durable_knowledge_catalog.json indexes
+The product catalog at agent/stages/manifest.json indexes
 agent/knowledge/. Keep product, owner/team, topic and project scopes separate
 from mechanism, policy, state and decision content kinds. A person's visual
 preferences belong to their owner or topic source; one deck's audience and
