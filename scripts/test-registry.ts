@@ -47,7 +47,6 @@ const TEST_REGISTRY: readonly TestRegistryEntry[] = Object.freeze([
   { file: 'tests/ppt-native-python-system-map-layouts.test.js', lane: 'integration' },
   { file: 'tests/ppt-native-python-text-safety.test.js', lane: 'integration' },
   { file: 'tests/ppt-native-template-preservation.test.js', lane: 'integration' },
-  { file: 'tests/pptx-layout-audit.test.js', lane: 'integration', fast: true },
 ]);
 
 function autoDiscoveredUnregisteredTests(): TestFile[] {
