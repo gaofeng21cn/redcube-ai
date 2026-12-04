@@ -29,6 +29,7 @@ const TEST_REGISTRY: readonly TestRegistryEntry[] = Object.freeze([
   { file: 'tests/ppt-style-profile-catalog.test.js', lane: 'meta', fast: true },
   { file: 'tests/image-deck-export.test.js', lane: 'integration', smoke: true, fast: true },
   { file: 'tests/ppt-review-evidence.test.js', lane: 'meta', smoke: true, fast: true },
+  { file: 'tests/pptx-layout-audit.test.js', lane: 'meta', smoke: true, fast: true },
   { file: 'tests/python-native-helper-catalog.test.js', lane: 'meta', smoke: true, fast: true },
   { file: 'tests/test-workspace-lifecycle.test.js', lane: 'meta' },
   { file: 'tests/block-content-fit-review.test.js', lane: 'integration' },
