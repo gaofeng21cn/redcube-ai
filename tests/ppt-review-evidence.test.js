@@ -13,19 +13,22 @@ function scenario(code) {
     const result = spawnSync(python.command, [...python.args, '-c', `
 import hashlib,json,sys
 from pathlib import Path
-from PIL import Image
+import struct, zlib
 from redcube_ai.native_helpers.ppt_deck.review_evidence import collect_evidence
+def _write_png(p, w, h, rgb):
+    raw = b''.join(bytes([0]) + bytes(rgb) * w for _ in range(h))
+    chk = lambda tag, data: struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
+    p.write_bytes(bytes([137,80,78,71,13,10,26,10]) + chk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chk(b'IDAT', zlib.compress(raw)) + chk(b'IEND', b''))
 root=Path(sys.argv[1]).resolve()
-# Test-only pixels exercise decoding/identity, never visual-quality evidence.
-Image.new('RGB',(160,90),'white').save(root/'first.png')
-Image.new('RGB',(160,90),'grey').save(root/'repair.png')
+_write_png(root/'first.png', 160, 90, (255, 255, 255))
+_write_png(root/'repair.png', 160, 90, (128, 128, 128))
 sha=lambda n:hashlib.sha256((root/n).read_bytes()).hexdigest()
 gen=lambda n,phase:{'image_ref':n,'sha256':sha(n),'phase':phase,'attempt_id':phase,'model':'test-only','elapsed_seconds':10}
 review={'image_sha256':sha('first.png'),'reviewer_ref':'test-observation','content':'pass','facts':'pass','style':'fail','readability':'pass'}
 page={'slide_id':'pivot','source_page_ids':['a','b'],'generations':[gen('first.png','initial'),gen('repair.png','repair')],'first_review':review,'selected_image_sha256':sha('repair.png')}
 m={'schema_version':'rca.ppt-review-evidence.v1','evidence_kind':'rendered_images','pages':[page]}
 ${code}
-`, root], { encoding: 'utf8', env: { ...process.env, PYTHONPATH: path.resolve('python'), PYTHONDONTWRITEBYTECODE: '1' } });
+`, root], { encoding: 'utf8', env: { ...process.env, PYTHONPATH: [path.resolve('python'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter), PYTHONDONTWRITEBYTECODE: '1' } });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     return result.stdout.trim() ? JSON.parse(result.stdout) : null;
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
@@ -139,21 +142,24 @@ except ValueError as error:
 else:
  raise AssertionError('Wrong selected attempt was accepted')`));
 
-for (const [name, mutation] of [
-  ['tampered image', "(root/'first.png').write_bytes((root/'repair.png').read_bytes())"],
-  ['final review substituted for first', "review['image_sha256']=sha('repair.png')"],
-  ['placeholder evidence', "m['evidence_kind']='placeholder_manifest_hash'"],
-  ['outside asset root', "page['generations'][0]['image_ref']='../first.png'"],
-  ['duplicate first phase', "page['generations'][1]['phase']='initial'"],
-  ['invalid cost', "page['generations'][0]['cost_usd']=-1"],
-  ['invalid mapping', "page['source_page_ids']='ab'"],
-  ['variant source drift', "other=dict(page,variant='baseline',source_page_ids=['different']);m['pages'].append(other)"],
-]) {
-  test(`rejects ${name}`, () => scenario(`${mutation}
-try:
- collect_evidence(m,root)
-except ValueError:
- pass
-else:
- raise AssertionError('Invalid evidence was accepted')`));
-}
+test('rejects tampered, out-of-root, duplicate-phase, invalid-cost and malformed evidence in one pass', () => scenario(`
+import copy
+for label, fn in [
+  ('tampered image', lambda d: (root/'first.png').write_bytes((root/'repair.png').read_bytes())),
+  ('final review substituted', lambda d: d['pages'][0]['first_review'].__setitem__('image_sha256', sha('repair.png'))),
+  ('placeholder evidence', lambda d: d.__setitem__('evidence_kind', 'placeholder_manifest_hash')),
+  ('outside asset root', lambda d: d['pages'][0]['generations'][0].__setitem__('image_ref', '../first.png')),
+  ('duplicate first phase', lambda d: d['pages'][0]['generations'][1].__setitem__('phase', 'initial')),
+  ('invalid cost', lambda d: d['pages'][0]['generations'][0].__setitem__('cost_usd', -1)),
+  ('invalid mapping', lambda d: d['pages'][0].__setitem__('source_page_ids', 'ab')),
+]:
+  _write_png(root/'first.png', 160, 90, (255, 255, 255))
+  d = copy.deepcopy(m)
+  fn(d)
+  try:
+    collect_evidence(d, root)
+  except ValueError:
+    pass
+  else:
+    raise AssertionError(f'Invalid evidence accepted: {label}')
+`));

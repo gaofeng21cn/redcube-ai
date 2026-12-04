@@ -232,7 +232,7 @@ def write_delivery(output_root, fixture, image_manifest, style_manifest):
     invocation = [sys.executable, "-m", "redcube_ai.native_helpers.ppt_deck.export",
                   "--page-manifest", str(page_manifest_file),
                   "--output-pptx", str(pptx_file), "--output-pdf", str(pdf_file)]
-    environment = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "python"),
+    environment = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[2] / "python"), os.environ.get("PYTHONPATH", "")])),
                    "PYTHONDONTWRITEBYTECODE": "1"}
     conversion = subprocess.run(invocation, check=True, capture_output=True, text=True, env=environment)
     receipt = json.loads(conversion.stdout)

@@ -23,6 +23,12 @@ export function resolveRedCubePythonCommand(
     const candidate = path.join(projectEnvironment, process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
     if (existsSync(candidate)) return { command: candidate, args: [] };
   }
+  const localVenvSp = path.resolve('.venv/lib/python3.12/site-packages');
+  if (process.platform !== 'win32' && existsSync('/opt/homebrew/bin/python3.12') && existsSync(localVenvSp)) {
+    const cur = process.env.PYTHONPATH ? `${process.env.PYTHONPATH}${path.delimiter}${localVenvSp}` : localVenvSp;
+    process.env.PYTHONPATH = cur;
+    return { command: '/opt/homebrew/bin/python3.12', args: [] };
+  }
   return { command: process.platform === 'win32' ? 'python' : 'python3', args: [] };
 }
 

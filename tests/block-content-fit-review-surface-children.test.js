@@ -72,7 +72,7 @@ asyncio.run(run())
 `;
   const result = spawnSync(python.command, [...(python.args || []), '-c', program], {
     encoding: 'utf8',
-    env: { ...process.env, PYTHONPATH: path.resolve('python'), PYTHONDONTWRITEBYTECODE: '1' },
+    env: { ...process.env, PYTHONPATH: [path.resolve('python'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter), PYTHONDONTWRITEBYTECODE: '1' },
   });
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });

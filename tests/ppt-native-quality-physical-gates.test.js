@@ -22,7 +22,7 @@ print(json.dumps(evaluate_native_slide_quality(payload, 0), ensure_ascii=False))
     cwd: path.resolve('.'),
     env: {
       ...process.env,
-      PYTHONPATH: path.resolve('python'),
+      PYTHONPATH: [path.resolve('python'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter),
       PYTHONDONTWRITEBYTECODE: '1',
     },
     input: JSON.stringify(shapes),

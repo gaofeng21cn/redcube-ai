@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [ -d "$(cd "$(dirname "$0")/../.." && pwd)/.venv/lib/python3.12/site-packages" ]; then export PYTHONPATH="$(cd "$(dirname "$0")/../.." && pwd)/.venv/lib/python3.12/site-packages${PYTHONPATH:+:$PYTHONPATH}"; fi
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
