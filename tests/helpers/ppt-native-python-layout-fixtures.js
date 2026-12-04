@@ -28,9 +28,10 @@ export function resolveTestPythonCommand() {
 }
 
 export function pythonTestEnv() {
+  const extraPy = process.env.PYTHONPATH ? `${path.delimiter}${process.env.PYTHONPATH}` : '';
   return {
     ...process.env,
-    PYTHONPATH: path.resolve('python'),
+    PYTHONPATH: `${path.resolve('python')}${extraPy}`,
     PYTHONDONTWRITEBYTECODE: '1',
     PYTHONPYCACHEPREFIX: path.join(PYTHON_CACHE_ROOT, 'pycache'),
     PYTEST_ADDOPTS: `${process.env.PYTEST_ADDOPTS || ''} -p no:cacheprovider -o cache_dir=${path.join(PYTHON_CACHE_ROOT, 'pytest-cache')}`.trim(),

@@ -12,7 +12,23 @@ import {
 } from './helpers/ppt-native-object-package-fixtures.js';
 import { pythonTestEnv, resolveTestPythonCommand } from './helpers/ppt-native-python-layout-fixtures.js';
 
-test('native PPT template preservation fails closed when any required surface changes', () => {
+function hasPythonPptx() {
+  const python = resolveTestPythonCommand();
+  try {
+    execFileSync(python.command, [...(python.args || []), '-c', 'import pptx'], {
+      cwd: process.cwd(),
+      env: pythonTestEnv(),
+      stdio: 'ignore',
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const PPTX_SKIP = hasPythonPptx() ? false : 'python-pptx is not installed in active Python environment';
+
+test('native PPT template preservation fails closed when any required surface changes', { skip: PPTX_SKIP }, () => {
   const python = resolveTestPythonCommand();
   const stdout = execFileSync(python.command, [...(python.args || []), '-c', `
 import copy
@@ -62,7 +78,7 @@ print(json.dumps(rejected, sort_keys=True))
   }
 });
 
-test('native PPT template fill preserves masters, layouts, theme, placeholders, and editable source objects', () => {
+test('native PPT template fill preserves masters, layouts, theme, placeholders, and editable source objects', { skip: PPTX_SKIP }, () => {
   const { workspaceRoot } = createNativeObjectWorkspace('redcube-native-template-fill-');
   const templateFile = createTemplatePptx(workspaceRoot);
   const result = runNativeObjectMaterializer({
@@ -104,7 +120,7 @@ test('native PPT template fill preserves masters, layouts, theme, placeholders, 
   assert.equal(result.package_readback.slides[0].object_names.includes('S01-filled-title'), true);
 });
 
-test('native PPT fill_existing requires each source slide to have one unique target', () => {
+test('native PPT fill_existing requires each source slide to have one unique target', { skip: PPTX_SKIP }, () => {
   const { workspaceRoot } = createNativeObjectWorkspace('redcube-native-template-duplicate-target-');
   const templateFile = createTemplatePptx(workspaceRoot, 2);
   const failure = runNativeObjectMaterializerFailure({
@@ -122,7 +138,7 @@ test('native PPT fill_existing requires each source slide to have one unique tar
   assert.match(`${failure.stdout}\n${failure.stderr}`, /unique complete target_slide_index coverage/);
 });
 
-test('native PPT fill_existing rejects target indices outside the source deck', () => {
+test('native PPT fill_existing rejects target indices outside the source deck', { skip: PPTX_SKIP }, () => {
   const { workspaceRoot } = createNativeObjectWorkspace('redcube-native-template-out-of-range-');
   const templateFile = createTemplatePptx(workspaceRoot, 2);
   const failure = runNativeObjectMaterializerFailure({
@@ -140,7 +156,7 @@ test('native PPT fill_existing rejects target indices outside the source deck', 
   assert.match(`${failure.stdout}\n${failure.stderr}`, /unique complete target_slide_index coverage/);
 });
 
-test('native PPT template intake rejects identical source and output without deleting the source', () => {
+test('native PPT template intake rejects identical source and output without deleting the source', { skip: PPTX_SKIP }, () => {
   const { workspaceRoot } = createNativeObjectWorkspace('redcube-native-template-same-output-');
   const templateFile = createTemplatePptx(workspaceRoot);
   const original = readFileSync(templateFile);
