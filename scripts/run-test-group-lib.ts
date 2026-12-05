@@ -25,8 +25,10 @@ export function resolveRedCubePythonCommand(
   }
   const localVenvSp = path.resolve('.venv/lib/python3.12/site-packages');
   if (process.platform !== 'win32' && existsSync('/opt/homebrew/bin/python3.12') && existsSync(localVenvSp)) {
-    const cur = process.env.PYTHONPATH ? `${process.env.PYTHONPATH}${path.delimiter}${localVenvSp}` : localVenvSp;
-    process.env.PYTHONPATH = cur;
+    const existing = (env.PYTHONPATH ?? '').split(path.delimiter).filter(Boolean);
+    if (!existing.includes(localVenvSp)) {
+      env.PYTHONPATH = [...existing, localVenvSp].join(path.delimiter);
+    }
     return { command: '/opt/homebrew/bin/python3.12', args: [] };
   }
   return { command: process.platform === 'win32' ? 'python' : 'python3', args: [] };

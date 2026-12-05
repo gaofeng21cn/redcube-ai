@@ -84,26 +84,62 @@ def audit_pptx_geometry(
             if sp_tree is None:
                 continue
 
+            def _iter_leaf_shapes(
+                container: ET.Element,
+                tx: float = 0.0,
+                ty: float = 0.0,
+                sx: float = 1.0,
+                sy: float = 1.0,
+            ):
+                for child in list(container):
+                    t_local = child.tag.split("}")[-1]
+                    if t_local == "grpSp":
+                        g_xfrm = child.find("p:grpSpPr/a:xfrm", NS)
+                        if g_xfrm is not None:
+                            g_off = g_xfrm.find("a:off", NS)
+                            g_ext = g_xfrm.find("a:ext", NS)
+                            c_off = g_xfrm.find("a:chOff", NS)
+                            c_ext = g_xfrm.find("a:chExt", NS)
+                            if None not in (g_off, g_ext, c_off, c_ext):
+                                gx = tx + _emu_to_pt(g_off.attrib.get("x")) * sx
+                                gy = ty + _emu_to_pt(g_off.attrib.get("y")) * sy
+                                gw = _emu_to_pt(g_ext.attrib.get("cx")) * sx
+                                gh = _emu_to_pt(g_ext.attrib.get("cy")) * sy
+                                cx0 = _emu_to_pt(c_off.attrib.get("x"))
+                                cy0 = _emu_to_pt(c_off.attrib.get("y"))
+                                cw = _emu_to_pt(c_ext.attrib.get("cx"))
+                                ch_ = _emu_to_pt(c_ext.attrib.get("cy"))
+                                nsx = (gw / cw) if cw > 0 else sx
+                                nsy = (gh / ch_) if ch_ > 0 else sy
+                                ntx = gx - cx0 * nsx
+                                nty = gy - cy0 * nsy
+                                yield from _iter_leaf_shapes(child, ntx, nty, nsx, nsy)
+                                continue
+                        yield from _iter_leaf_shapes(child, tx, ty, sx, sy)
+                    elif t_local in {"sp", "pic", "graphicFrame"}:
+                        yield child, t_local, tx, ty, sx, sy
+
             boxes: list[dict[str, Any]] = []
-            for sp in list(sp_tree):
-                tag_local = sp.tag.split("}")[-1]
-                if tag_local not in {"sp", "pic", "graphicFrame"}:
-                    continue
+            for sp, tag_local, tx, ty, sx, sy in _iter_leaf_shapes(sp_tree):
                 nv = sp.find(".//p:cNvPr", NS)
                 el_id = nv.attrib.get("id", "?") if nv is not None else "?"
                 el_name = nv.attrib.get("name", tag_local) if nv is not None else tag_local
 
-                xfrm = sp.find(".//a:xfrm", NS) or sp.find("p:xfrm", NS)
+                xfrm = (
+                    sp.find("p:spPr/a:xfrm", NS)
+                    or sp.find("p:xfrm", NS)
+                    or sp.find(".//a:xfrm", NS)
+                )
                 if xfrm is None:
                     continue
                 off = xfrm.find("a:off", NS)
                 ext = xfrm.find("a:ext", NS)
                 if off is None or ext is None:
                     continue
-                x = _emu_to_pt(off.attrib.get("x"))
-                y = _emu_to_pt(off.attrib.get("y"))
-                w = _emu_to_pt(ext.attrib.get("cx"))
-                h = _emu_to_pt(ext.attrib.get("cy"))
+                x = tx + _emu_to_pt(off.attrib.get("x")) * sx
+                y = ty + _emu_to_pt(off.attrib.get("y")) * sy
+                w = _emu_to_pt(ext.attrib.get("cx")) * sx
+                h = _emu_to_pt(ext.attrib.get("cy")) * sy
                 if w <= 1.0 or h <= 1.0:
                     continue
 
@@ -164,11 +200,25 @@ def audit_pptx_geometry(
                         )
 
                 if full_text and w > 10 and h > 10:
-                    eff_font = max(font_sizes_pt) if font_sizes_pt else 14.0
-                    chars_per_line = max(1.0, (w - 8.0) / eff_font)
-                    para_count = max(1, len(sp.findall(".//a:p", NS)))
-                    est_lines = max(para_count, _effective_char_units(full_text) / chars_per_line)
-                    est_req_h = est_lines * (eff_font * 1.32)
+                    default_font = min(font_sizes_pt) if font_sizes_pt else 14.0
+                    est_req_h = 0.0
+                    paragraphs = sp.findall(".//a:p", NS)
+                    for para in paragraphs:
+                        p_text = "".join(t.text for t in para.findall(".//a:t", NS) if t.text).strip()
+                        p_sizes: list[float] = []
+                        for rpr in para.findall(".//a:rPr", NS) + para.findall(".//a:defRPr", NS):
+                            if "sz" in rpr.attrib:
+                                try:
+                                    p_sizes.append(float(rpr.attrib["sz"]) / 100.0)
+                                except ValueError:
+                                    pass
+                        p_font = max(p_sizes) if p_sizes else default_font
+                        if not p_text:
+                            est_req_h += p_font * 0.5
+                            continue
+                        chars_per_line = max(1.0, (w - 8.0) / p_font)
+                        p_lines = max(1.0, _effective_char_units(p_text) / chars_per_line)
+                        est_req_h += p_lines * (p_font * 1.32)
                     if est_req_h > h * 1.25 and len(full_text) >= 12:
                         issues.append(
                             {

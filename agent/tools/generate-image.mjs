@@ -1,11 +1,14 @@
 import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const INPUT_FIELDS = new Set([
   'prompt', 'output_path', 'model', 'size', 'quality', 'background',
   'reference_image_paths', 'timeout_ms',
 ]);
 const FAILURE_CODES = new Set([
-  'invalid_image_request', 'image_provider_unavailable', 'image_provider_rejected',
+  'invalid_image_request', 'framework_image_generation_unavailable',
+  'image_provider_unavailable', 'image_provider_rejected',
   'image_generation_unknown', 'image_response_invalid', 'image_output_unavailable',
 ]);
 
@@ -134,4 +137,5 @@ async function main() {
   if (result.status !== 'completed') process.exitCode = 1;
 }
 
-if (import.meta.main) await main();
+const isMainModule = Boolean(import.meta.main || (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)));
+if (isMainModule) await main();
