@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/redcube-ai-logo-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/branding/redcube-ai-logo.png" />
-    <img src="assets/branding/redcube-ai-logo.png" alt="RedCube AI logo" width="132" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/redcube-ai-logo-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/redcube-ai-logo.webp" />
+    <img src="assets/branding/redcube-ai-logo.webp" alt="RedCube AI logo" width="132" decoding="async" />
   </picture>
 </p>
 
@@ -14,9 +14,9 @@ RedCube AI 帮专家、教师和创作团队把讲稿、笔记和参考材料做
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/redcube-ai-overview-v3-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/branding/redcube-ai-overview-v3.png" />
-    <img src="assets/branding/redcube-ai-overview-v3.png" alt="从原始材料到视觉交付" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/redcube-ai-overview-v3-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/redcube-ai-overview-v3.webp" />
+    <img src="assets/branding/redcube-ai-overview-v3.webp" alt="从原始材料到视觉交付" width="100%" decoding="async" loading="lazy" />
   </picture>
 </p>
 
