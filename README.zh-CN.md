@@ -13,7 +13,11 @@
 RedCube AI 帮专家、教师和创作团队把讲稿、笔记和参考材料做成可以交付的幻灯片、小红书笔记或海报。
 
 <p align="center">
-  <img src="assets/branding/redcube-ai-overview-v3.png" alt="从原始材料到视觉交付" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/redcube-ai-overview-v3-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/redcube-ai-overview-v3.png" />
+    <img src="assets/branding/redcube-ai-overview-v3.png" alt="从原始材料到视觉交付" width="100%" />
+  </picture>
 </p>
 
 ## 从一份材料走到可用成品

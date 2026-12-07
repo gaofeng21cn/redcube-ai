@@ -13,7 +13,11 @@
 RedCube AI helps experts, teachers, and creative teams turn lecture notes, drafts, and references into slide decks, Xiaohongshu posts, or posters they can deliver.
 
 <p align="center">
-  <img src="assets/branding/redcube-ai-overview-v3.png" alt="From source material to visual delivery" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/redcube-ai-overview-v3-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/redcube-ai-overview-v3.png" />
+    <img src="assets/branding/redcube-ai-overview-v3.png" alt="From source material to visual delivery" width="100%" />
+  </picture>
 </p>
 
 ## Take source material through to delivery
