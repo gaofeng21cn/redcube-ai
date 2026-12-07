@@ -308,7 +308,7 @@ wheels = [
 
 [[package]]
 name = "redcube-ai"
-version = "0.3.14"
+version = "0.3.15"
 source = { editable = "." }
 
 [package.optional-dependencies]
