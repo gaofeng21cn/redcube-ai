@@ -5,8 +5,8 @@
     "version": "0.3.16",
     "intent": "agent",
     "name": {
-      "zh-CN": "RedCube AI",
-      "en-US": "RedCube AI"
+      "zh-CN": "OPL SlideForge",
+      "en-US": "OPL SlideForge"
     },
     "summary": {
       "zh-CN": "以图像为核心的视觉内容设计、生成、评审与交付。",
@@ -19,14 +19,16 @@
     "publisher": "one-person-lab",
     "license": "Apache-2.0",
     "icon": "assets/branding/redcube-ai-logo.png",
-    "repository": "https://github.com/gaofeng21cn/redcube-ai",
-    "homepage": "https://github.com/gaofeng21cn/redcube-ai",
+    "repository": "https://github.com/gaofeng21cn/opl-slideforge",
+    "homepage": "https://github.com/gaofeng21cn/opl-slideforge",
     "maturity": "stable",
     "keywords": [
       "redcube",
       "codex",
       "visual-deliverables",
-      "gateway"
+      "gateway",
+      "opl-slideforge",
+      "slideforge"
     ],
     "routing_summary": {
       "zh-CN": "以图像为核心的视觉内容设计、生成、评审与交付。",

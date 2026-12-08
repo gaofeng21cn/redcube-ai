@@ -30,7 +30,7 @@ test('v2 primary skill, branding icon, and Codex metadata stay canonical without
   assert.equal(manifest.host_hints.codex.sync_enabled, true);
   assert.equal(manifest.host_hints.codex.plugin_name, 'redcube-ai');
   assert.equal(existsSync(path.join(repoRoot, manifest.identity.icon)), true);
-  assert.match(metadataText, /display_name: "RedCube AI"/);
+  assert.match(metadataText, /display_name: "OPL SlideForge"/);
   assert.match(metadataText, /default_prompt: "Use \$redcube-ai/);
   assert.match(skillText, /^name: redcube-ai$/m);
 });
