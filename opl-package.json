@@ -9,12 +9,12 @@
       "en-US": "OPL SlideForge"
     },
     "summary": {
-      "zh-CN": "以图像为核心的视觉内容设计、生成、微调、评审与交付。",
-      "en-US": "Image-first visual content design, generation, fine-tuning, review, and delivery."
+      "zh-CN": "学术汇报幻灯片与图文视觉设计、生成、微调与导出。",
+      "en-US": "Presentation decks and visual storytelling design, generation, fine-tuning, and export."
     },
     "description": {
-      "zh-CN": "以图像为核心的视觉内容设计、生成、内嵌 HTML 幻灯片可视化微调、评审与交付，面向 OPL 托管 StageRun、OPL Studio MCP App 与 rednote-steward 标准制品交接。",
-      "en-US": "Image-first visual content design, generation, embedded HTML slide visual fine-tuning, review, and delivery through OPL StageRun, OPL Studio MCP App, and rednote-steward post.json handoff."
+      "zh-CN": "学术汇报幻灯片与图文视觉设计、生成、微调与导出。",
+      "en-US": "Presentation decks and visual storytelling design, generation, fine-tuning, and export."
     },
     "publisher": "one-person-lab",
     "license": "Apache-2.0",
@@ -33,12 +33,12 @@
       "rednote-steward"
     ],
     "routing_summary": {
-      "zh-CN": "制作、评审与微调幻灯片及小红书视觉交付物，并输出标准 PPTX/PDF 或 rednote-steward post.json 制品包。",
-      "en-US": "Run RCA visual-deliverable stages, open the embedded HTML slide fine-tuner MCP App, and export PPTX/PDF or standard rednote-steward post.json packages."
+      "zh-CN": "将论文、讲稿与大纲转化为演示幻灯片与视觉图文，支持版式微调与多格式导出。",
+      "en-US": "Turn papers, outlines, and notes into presentation decks and visual stories with layout fine-tuning and PPTX/PDF export."
     },
     "default_prompts": [
-      "Use the installed redcube-ai skill through OPL-generated interfaces.",
-      "Start or continue the hosted RCA StageRun for this visual deliverable."
+      "将当前论文或讲稿整理为结构清晰的学术汇报幻灯片，先给出叙事主线与页纲。",
+      "围绕指定主题设计一套图文卡片，确认大纲与视觉风格后生成成稿。"
     ],
     "home_shortcuts": [
       {
