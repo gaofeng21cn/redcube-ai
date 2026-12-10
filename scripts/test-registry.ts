@@ -24,6 +24,7 @@ export type VerifyLanePlan = Readonly<{
 const TEST_REGISTRY: readonly TestRegistryEntry[] = Object.freeze([
   { file: 'tests/ci-workflow.test.js', lane: 'meta' },
   { file: 'tests/codex-plugin.test.js', lane: 'meta', smoke: true, fast: true },
+  { file: 'tests/slide-editor-and-rednote-handoff.test.js', lane: 'meta', smoke: true, fast: true },
   { file: 'tests/image-ppt-proof-runner.test.js', lane: 'meta' },
   { file: 'tests/image-generation-runtime.test.js', lane: 'meta', smoke: true, fast: true },
   { file: 'tests/native-ppt-proof-fixture-contract.test.js', lane: 'meta' },

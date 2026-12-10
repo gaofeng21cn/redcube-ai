@@ -2,19 +2,19 @@
   "schema_version": "opl.package.v2",
   "identity": {
     "id": "rca",
-    "version": "0.3.18",
+    "version": "0.3.19",
     "intent": "agent",
     "name": {
       "zh-CN": "OPL SlideForge",
       "en-US": "OPL SlideForge"
     },
     "summary": {
-      "zh-CN": "以图像为核心的视觉内容设计、生成、评审与交付。",
-      "en-US": "Image-first visual content design, generation, review, and delivery."
+      "zh-CN": "以图像为核心的视觉内容设计、生成、微调、评审与交付。",
+      "en-US": "Image-first visual content design, generation, fine-tuning, review, and delivery."
     },
     "description": {
-      "zh-CN": "以图像为核心的视觉内容设计、生成、评审与交付，面向 OPL 托管 StageRun 与 Codex 协同执行。",
-      "en-US": "Image-first visual content design, generation, review, and delivery through OPL-generated interfaces and hosted StageRun."
+      "zh-CN": "以图像为核心的视觉内容设计、生成、内嵌 HTML 幻灯片可视化微调、评审与交付，面向 OPL 托管 StageRun、OPL Studio MCP App 与 rednote-steward 标准制品交接。",
+      "en-US": "Image-first visual content design, generation, embedded HTML slide visual fine-tuning, review, and delivery through OPL StageRun, OPL Studio MCP App, and rednote-steward post.json handoff."
     },
     "publisher": "one-person-lab",
     "license": "Apache-2.0",
@@ -28,11 +28,13 @@
       "visual-deliverables",
       "gateway",
       "opl-slideforge",
-      "slideforge"
+      "slideforge",
+      "slide-editor",
+      "rednote-steward"
     ],
     "routing_summary": {
-      "zh-CN": "以图像为核心的视觉内容设计、生成、评审与交付。",
-      "en-US": "Run the RCA visual-deliverable stages through the OPL-hosted StageRun controller while preserving RCA visual truth and review/export authority."
+      "zh-CN": "制作、评审与微调幻灯片及小红书视觉交付物，并输出标准 PPTX/PDF 或 rednote-steward post.json 制品包。",
+      "en-US": "Run RCA visual-deliverable stages, open the embedded HTML slide fine-tuner MCP App, and export PPTX/PDF or standard rednote-steward post.json packages."
     },
     "default_prompts": [
       "Use the installed redcube-ai skill through OPL-generated interfaces.",
@@ -49,6 +51,18 @@
         "target": {
           "kind": "agent",
           "ref": "rca"
+        }
+      },
+      {
+        "id": "open_slide_editor",
+        "label": {
+          "zh-CN": "微调 HTML 幻灯片",
+          "en-US": "Fine-tune HTML slides"
+        },
+        "default_visible": true,
+        "target": {
+          "kind": "mcp_app",
+          "ref": "rca.slide-editor"
         }
       }
     ]
@@ -72,8 +86,8 @@
     "workspace": {
       "access": "read_write",
       "reason": {
-        "zh-CN": "读取视觉素材并写入幻灯片、图文与导出交付物",
-        "en-US": "Read visual source materials and write slides, graphics, and export deliverables"
+        "zh-CN": "读取视觉素材并写入幻灯片、图文、微调 HTML 与导出交付物",
+        "en-US": "Read visual source materials and write slides, graphics, fine-tuned HTML, and export deliverables"
       }
     },
     "knowledge": [
@@ -94,11 +108,28 @@
     "agent": {
       "stages_ref": "agent/stages/manifest.json"
     },
+    "cli_bin": [
+      {
+        "name": "rca-rednote-bundle",
+        "path": "./bin/rca-rednote-bundle"
+      },
+      {
+        "name": "rca-slide-editor-mcp",
+        "path": "./bin/rca-slide-editor-mcp"
+      }
+    ],
     "skills": [
       {
         "id": "redcube-ai",
         "path": "./agent/primary_skill",
         "exposure": "default"
+      }
+    ],
+    "mcp_servers": [
+      {
+        "id": "rca-slide-editor",
+        "transport": "stdio",
+        "command": "./bin/rca-slide-editor-mcp"
       }
     ],
     "contribution_handler": {
@@ -141,7 +172,22 @@
           }
         }
       ]
-    }
+    },
+    "mcp_apps": [
+      {
+        "id": "rca.slide-editor",
+        "title": {
+          "zh-CN": "幻灯片可视化微调器",
+          "en-US": "Slide Visual Fine-Tuner"
+        },
+        "mcp_server_id": "rca-slide-editor",
+        "resource_uri": "ui://rca/slide-editor.html",
+        "host_capabilities": [
+          "theme_sync",
+          "workspace_read"
+        ]
+      }
+    ]
   },
   "distribution": {
     "oci": "ghcr.io/gaofeng21cn/one-person-lab-packages/rca",

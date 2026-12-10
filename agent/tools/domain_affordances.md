@@ -19,8 +19,9 @@ Tool affordances are advisory capabilities, not workflow control. They may expos
 - `framework_gpt_image_2_fallback`: When the built-in callable is unavailable before output, call `agent/tools/generate-image.mjs` with an approved image request on stdin. The helper uses `opl-framework/domain-task-runtime#runDomainImageGeneration`; Framework owns connection resolution and bounded generation/edit transport. RCA keeps visual and artifact authority. Unknown outcomes return a typed blocker and require reconciliation before another request.
 - `native_ppt_render_screenshot_and_export_helpers`: Render, screenshot, and package deliverables when the stage and owner boundary permit artifact operations.
 - `visual_review_repair_and_artifact_lineage_support`: Support review, targeted repair, export checks, and no-regression evidence without converting tool output into RCA verdicts.
-
 - `ppt_review_evidence_measurements`: Use catalog helper `ppt_review_evidence` to decode real page images, bind exact hashes and reference roles, and summarize supplied first-attempt observations, attempts/time/known cost. See `docs/delivery/image-deck-export.md`. It returns measurements, not semantic or visual verdicts; it cannot turn placeholder assets into quality evidence.
+- `embedded_slide_visual_editor_mcp_app`: Registered MCP server `rca-slide-editor` (`./bin/rca-slide-editor-mcp`) serves `ui://rca/slide-editor.html` (`apps/slide-editor/slide-editor.html`) inside OPL Studio for zero-dependency visual copy/image fine-tuning, workspace HTML read/writeback, and `officecli` structural inspection while preserving direct user edit freedom.
+- `rednote_steward_post_bundle_handoff`: `./bin/rca-rednote-bundle` (`agent/tools/rednote-post-bundle.mjs`) materializes standard `rednote-steward` `post.json` + `media-lineage.json` packages with byte-matched content fingerprints and optional `xhs-ops prepare` queue handoff.
 
 ## Forbidden Authority
 

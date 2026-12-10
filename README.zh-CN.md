@@ -32,6 +32,11 @@ OPL SlideForge 帮专家、教师和创作团队把讲稿、笔记和参考材�
 
 > “沿用上次的画法把这篇科普稿做成一组小红书笔记。把需要我补充的图和修改过的页面标出来。”
 
+## 原位可视化微调与标准制品交接
+
+- **内嵌幻灯片可视化微调 MCP App（`ui://rca/slide-editor.html`）**：在 OPL Studio 内直接打开零依赖 HTML 幻灯片与卡片微调器（`apps/slide-editor/slide-editor.html`，亦支持浏览器离线单文件打开），原位点击改字、替换本地高分图片、配合 `officecli` 做成品版式回读，并在剥离全部编辑器注入属性后写回工作区。
+- **`rednote-steward` 标准 `post.json` 制品交接**：小红书交付阶段由 `./bin/rca-rednote-bundle` 直接输出含 `post.json` 与 `media-lineage.json` 溯源链的标准制品包，与 `rednote-steward`（`xhs-ops prepare`）内容指纹逐字节对齐并无缝衔接发布队列。
+
 ## 开始使用
 
 在 OPL 软件中心安装 **OPL SlideForge**。打开一个项目，给出已有材料、目标受众和交付格式。可以先从可审阅的大纲或样页开始。[使用入口](docs/product/human_quickstart.md) · [当前状态](docs/status.md)

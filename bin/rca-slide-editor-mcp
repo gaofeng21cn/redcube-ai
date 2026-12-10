@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+set -eu
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+REPO_ROOT="$(CDPATH= cd -- "${SCRIPT_DIR}/.." && pwd)"
+export PATH="/opt/homebrew/bin:/usr/local/bin:${HOME}/.bun/bin:${HOME}/.local/bin:${PATH:-/usr/bin:/bin}"
+
+for cand in "${OPL_NODE_BIN:-}" "/opt/homebrew/bin/node" "/usr/local/bin/node" "$(command -v node 2>/dev/null || true)"; do
+  if [ -n "${cand}" ] && [ -x "${cand}" ]; then
+    exec "${cand}" "${REPO_ROOT}/agent/tools/slide-editor-mcp.mjs" "$@"
+  fi
+done
+
+echo '{"jsonrpc":"2.0","id":null,"error":{"code":-32603,"message":"node_runtime_not_found"}}' >&2
+exit 1

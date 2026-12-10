@@ -1,0 +1,1270 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OPL SlideForge · 幻灯片可视化微调器</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f3efe6;
+      --bg-strong: #ebe3d6;
+      --surface: rgba(255, 252, 246, 0.88);
+      --surface-strong: rgba(255, 255, 255, 0.96);
+      --surface-muted: rgba(245, 239, 229, 0.88);
+      --border: rgba(84, 68, 43, 0.14);
+      --border-strong: rgba(84, 68, 43, 0.24);
+      --text-main: #111827;
+      --text-subtle: #4b5563;
+      --text-faint: #6b7280;
+      --accent: #c65d2e;
+      --accent-strong: #9f441c;
+      --accent-soft: rgba(198, 93, 46, 0.14);
+      --teal: #0f766e;
+      --shadow-lg: 0 22px 60px rgba(45, 39, 26, 0.12);
+      --shadow-md: 0 14px 32px rgba(45, 39, 26, 0.08);
+      --code-bg: rgba(252, 249, 243, 0.96);
+      --preview-bg: rgba(255, 255, 255, 0.96);
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --toolbar-height: 72px;
+      --code-panel-width: 410px;
+      --code-panel-collapsed-width: 72px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0d1418;
+      --bg-strong: #111c22;
+      --surface: rgba(15, 22, 28, 0.88);
+      --surface-strong: rgba(18, 28, 35, 0.96);
+      --surface-muted: rgba(11, 18, 23, 0.92);
+      --border: rgba(156, 174, 183, 0.16);
+      --border-strong: rgba(156, 174, 183, 0.26);
+      --text-main: #ecf4ef;
+      --text-subtle: #b7c4cb;
+      --text-faint: #8ca0aa;
+      --accent: #f28b5b;
+      --accent-strong: #ff9f70;
+      --accent-soft: rgba(242, 139, 91, 0.16);
+      --teal: #2dd4bf;
+      --shadow-lg: 0 24px 72px rgba(0, 0, 0, 0.36);
+      --shadow-md: 0 16px 38px rgba(0, 0, 0, 0.24);
+      --code-bg: rgba(12, 19, 24, 0.96);
+      --preview-bg: rgba(10, 17, 22, 0.98);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]) {
+        --bg: #0d1418;
+        --bg-strong: #111c22;
+        --surface: rgba(15, 22, 28, 0.88);
+        --surface-strong: rgba(18, 28, 35, 0.96);
+        --surface-muted: rgba(11, 18, 23, 0.92);
+        --border: rgba(156, 174, 183, 0.16);
+        --border-strong: rgba(156, 174, 183, 0.26);
+        --text-main: #ecf4ef;
+        --text-subtle: #b7c4cb;
+        --text-faint: #8ca0aa;
+        --accent: #f28b5b;
+        --accent-strong: #ff9f70;
+        --accent-soft: rgba(242, 139, 91, 0.16);
+        --teal: #2dd4bf;
+        --shadow-lg: 0 24px 72px rgba(0, 0, 0, 0.36);
+        --shadow-md: 0 16px 38px rgba(0, 0, 0, 0.24);
+        --code-bg: rgba(12, 19, 24, 0.96);
+        --preview-bg: rgba(10, 17, 22, 0.98);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: 'Noto Sans CJK SC', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      color: var(--text-main);
+      background:
+        radial-gradient(circle at top left, rgba(198, 93, 46, 0.13), transparent 28%),
+        radial-gradient(circle at bottom right, rgba(15, 118, 110, 0.12), transparent 30%),
+        linear-gradient(180deg, var(--bg) 0%, var(--bg-strong) 100%);
+      overflow: hidden;
+    }
+
+    .app-shell {
+      height: 100vh;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 14px;
+      padding: 16px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      min-height: var(--toolbar-height);
+      padding: 14px 20px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      background: var(--surface);
+      backdrop-filter: blur(18px) saturate(130%);
+      box-shadow: var(--shadow-md);
+      flex-wrap: wrap;
+    }
+
+    .toolbar__meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 200px;
+    }
+
+    .eyebrow {
+      margin: 0;
+      font: 700 11px/1 "IBM Plex Mono", "SF Mono", ui-monospace, monospace;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .title {
+      margin: 0;
+      font-size: clamp(20px, 1.8vw, 26px);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      font-weight: 720;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--text-subtle);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .toolbar__actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface-strong);
+      color: var(--text-subtle);
+      font: 600 12px/1 "IBM Plex Mono", "SF Mono", ui-monospace, monospace;
+      white-space: nowrap;
+    }
+
+    .status-pill::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--teal);
+      box-shadow: 0 0 0 5px rgba(15, 118, 110, 0.14);
+    }
+
+    button, select, input[type="text"] {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 150ms ease, background 150ms ease, box-shadow 150ms ease;
+    }
+
+    button:hover:not(:disabled) { transform: translateY(-1px); }
+    button:disabled { opacity: 0.52; cursor: default; }
+
+    .ghost-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 15px;
+      border: 1px solid var(--border);
+      background: var(--surface-strong);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .primary-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 0 18px;
+      background: linear-gradient(135deg, var(--accent-strong) 0%, var(--accent) 100%);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 650;
+      box-shadow: 0 12px 26px rgba(198, 93, 46, 0.24);
+    }
+
+    .host-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface-muted);
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+
+    .host-bar[hidden], .rednote-drawer[hidden] { display: none !important; }
+
+    .host-bar__left, .host-bar__right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .file-select {
+      min-height: 36px;
+      max-width: 360px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-strong);
+      color: var(--text-main);
+      font-size: 12px;
+    }
+
+    .workspace {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, var(--code-panel-width)) minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    body[data-panel-collapsed="true"] .workspace {
+      grid-template-columns: minmax(0, var(--code-panel-collapsed-width)) minmax(0, 1fr);
+    }
+
+    .panel {
+      min-height: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      background: var(--surface);
+      backdrop-filter: blur(18px) saturate(130%);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .code-panel, .preview-panel {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 0;
+    }
+
+    .panel-head, .preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .panel-kicker {
+      margin: 0 0 4px;
+      font: 700 10px/1 "IBM Plex Mono", "SF Mono", ui-monospace, monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--text-faint);
+    }
+
+    .panel-name {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 680;
+    }
+
+    .code-body {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 10px;
+      padding: 14px;
+      background: var(--code-bg);
+    }
+
+    .code-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-faint);
+    }
+
+    textarea {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      resize: none;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface-strong);
+      color: var(--text-main);
+      padding: 16px;
+      font: 500 12.5px/1.55 "IBM Plex Mono", "SF Mono", ui-monospace, monospace;
+    }
+
+    .code-stub {
+      display: none;
+      height: 100%;
+      padding: 20px 10px;
+      align-items: center;
+      justify-content: center;
+      writing-mode: vertical-rl;
+      color: var(--text-subtle);
+      background: var(--surface-muted);
+      font: 700 12px/1.2 "IBM Plex Mono", "SF Mono", ui-monospace, monospace;
+      letter-spacing: 0.2em;
+    }
+
+    body[data-panel-collapsed="true"] .code-body,
+    body[data-panel-collapsed="true"] .code-panel .panel-head {
+      display: none;
+    }
+
+    body[data-panel-collapsed="true"] .code-stub { display: flex; }
+
+    .slide-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-strong);
+      font-size: 12px;
+    }
+
+    .slide-nav[hidden] { display: none !important; }
+    .slide-nav button {
+      min-height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .preview-note {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--surface-strong);
+      border: 1px solid var(--border);
+      color: var(--text-subtle);
+      font-size: 12px;
+    }
+
+    .preview-note strong { color: var(--accent); }
+
+    .preview-frame-shell {
+      min-height: 0;
+      padding: 14px;
+      background: var(--preview-bg);
+      position: relative;
+    }
+
+    iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius-xl) - 6px);
+      background: #ffffff;
+    }
+
+    .rednote-drawer {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      width: min(460px, calc(100vw - 48px));
+      padding: 18px;
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-strong);
+      box-shadow: var(--shadow-lg);
+      z-index: 40;
+      display: grid;
+      gap: 10px;
+    }
+
+    .rednote-drawer h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .field-row {
+      display: grid;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--text-subtle);
+    }
+
+    .field-row input[type="text"], .field-row textarea {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-main);
+      font-size: 13px;
+    }
+
+    .field-row textarea {
+      height: 86px;
+      font-family: inherit;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      border: 0;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body data-panel-collapsed="false">
+  <div class="app-shell">
+    <header class="toolbar">
+      <div class="toolbar__meta">
+        <p class="eyebrow">OPL SlideForge · Embedded MCP App</p>
+        <h1 class="title">幻灯片与图文可视化微调器</h1>
+        <p class="subtitle">左侧编辑 HTML 源码，右侧受限沙箱实时点字改稿、点击图片本地替换，支持写回工作区与一键生成 rednote-steward 标准 post.json 制品包。</p>
+      </div>
+      <div class="toolbar__actions">
+        <div class="status-pill" id="sync-status">工作台待就绪</div>
+        <button id="toggle-code" class="ghost-btn" type="button" aria-expanded="true">折叠代码区</button>
+        <button id="save-workspace" class="ghost-btn" type="button" hidden>保存回工作区</button>
+        <button id="open-rednote-drawer" class="ghost-btn" type="button" hidden>生成小红书 post.json</button>
+        <button id="export-html" class="primary-btn" type="button">导出网页</button>
+      </div>
+    </header>
+
+    <section class="host-bar" id="host-bar" hidden aria-label="OPL Studio 工作区联动栏">
+      <div class="host-bar__left">
+        <strong>工作区 HTML 产物：</strong>
+        <select id="workspace-file-select" class="file-select" aria-label="选择工作区 HTML 幻灯片"></select>
+        <button id="reload-workspace-file" class="ghost-btn" type="button">加载选中页</button>
+      </div>
+      <div class="host-bar__right">
+        <span id="active-file-label">未绑定本地文件</span>
+      </div>
+    </section>
+
+    <main class="workspace">
+      <section class="panel code-panel" aria-label="代码输入区">
+        <div class="panel-head">
+          <div>
+            <p class="panel-kicker">Source</p>
+            <h2 class="panel-name">代码输入区</h2>
+          </div>
+        </div>
+        <div class="code-body">
+          <div class="code-meta">
+            <span>双向实时同步</span>
+            <span>自动剥离脚本与编辑器临时属性</span>
+          </div>
+          <label class="visually-hidden" for="source-input">HTML 源代码</label>
+          <textarea id="source-input" spellcheck="false" aria-label="HTML 源代码输入框"></textarea>
+        </div>
+        <div class="code-stub" aria-hidden="true">SOURCE</div>
+      </section>
+
+      <section class="panel preview-panel" aria-label="预览与编辑区">
+        <div class="preview-head">
+          <div>
+            <p class="panel-kicker">Preview &amp; Fine-Tune</p>
+            <h2 class="panel-name">预览与微调画布</h2>
+          </div>
+          <div class="slide-nav" id="slide-nav" hidden>
+            <button id="slide-prev" type="button">上一页</button>
+            <span id="slide-counter">1 / 1</span>
+            <button id="slide-next" type="button">下一页</button>
+            <button id="slide-show-all" type="button">全部展开</button>
+          </div>
+          <div class="preview-note"><strong>直接微调：</strong> 点击文字修改，点击图片替换本地素材</div>
+        </div>
+        <div class="preview-frame-shell">
+          <iframe id="preview-frame" title="HTML 预览" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <aside class="rednote-drawer" id="rednote-drawer" hidden aria-label="导出 rednote-steward post.json 制品包">
+    <h3>导出 rednote-steward 标准 post.json 制品包</h3>
+    <div class="field-row">
+      <label for="rn-account">账号别名（account）</label>
+      <input id="rn-account" type="text" value="default" placeholder="例如 gaofeng_med">
+    </div>
+    <div class="field-row">
+      <label for="rn-title">笔记标题（不超过 20 字） <span id="rn-title-count">0/20</span></label>
+      <input id="rn-title" type="text" maxlength="20" placeholder="凝练真实标题">
+    </div>
+    <div class="field-row">
+      <label for="rn-body">正文文案（不超过 1000 字） <span id="rn-body-count">0/1000</span></label>
+      <textarea id="rn-body" placeholder="读者向正文，行内 #话题 会自动提纯进 topics 数组"></textarea>
+    </div>
+    <div class="field-row">
+      <label for="rn-topics">话题标签（逗号分隔，最多 10 个）</label>
+      <input id="rn-topics" type="text" placeholder="医学科普,学术汇报">
+    </div>
+    <div class="field-row">
+      <label for="rn-bundle-dir">输出目录（相对当前工作区或绝对路径）</label>
+      <input id="rn-bundle-dir" type="text" value="deliverables/rednote-bundle">
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;">
+      <input id="rn-enqueue" type="checkbox">
+      生成后立即调用 rednote-steward（xhs-ops prepare）入队待审
+    </label>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button id="close-rednote-drawer" class="ghost-btn" type="button">关闭</button>
+      <button id="submit-rednote-bundle" class="primary-btn" type="button">生成 post.json 制品包</button>
+    </div>
+  </aside>
+
+  <input id="image-picker" class="visually-hidden" type="file" accept="image/*">
+
+  <script>
+    const sourceInput = document.getElementById('source-input');
+    const previewFrame = document.getElementById('preview-frame');
+    const exportButton = document.getElementById('export-html');
+    const toggleButton = document.getElementById('toggle-code');
+    const saveWorkspaceButton = document.getElementById('save-workspace');
+    const openRednoteButton = document.getElementById('open-rednote-drawer');
+    const hostBar = document.getElementById('host-bar');
+    const fileSelect = document.getElementById('workspace-file-select');
+    const reloadFileButton = document.getElementById('reload-workspace-file');
+    const activeFileLabel = document.getElementById('active-file-label');
+    const imagePicker = document.getElementById('image-picker');
+    const syncStatus = document.getElementById('sync-status');
+
+    const slideNav = document.getElementById('slide-nav');
+    const slidePrev = document.getElementById('slide-prev');
+    const slideNext = document.getElementById('slide-next');
+    const slideCounter = document.getElementById('slide-counter');
+    const slideShowAll = document.getElementById('slide-show-all');
+
+    const rednoteDrawer = document.getElementById('rednote-drawer');
+    const rnAccount = document.getElementById('rn-account');
+    const rnTitle = document.getElementById('rn-title');
+    const rnBody = document.getElementById('rn-body');
+    const rnTopics = document.getElementById('rn-topics');
+    const rnBundleDir = document.getElementById('rn-bundle-dir');
+    const rnEnqueue = document.getElementById('rn-enqueue');
+    const rnTitleCount = document.getElementById('rn-title-count');
+    const rnBodyCount = document.getElementById('rn-body-count');
+
+    const EDITABLE_SELECTOR = 'p, span, h1, h2, h3, h4, h5, h6, div, li, blockquote, figcaption, td, th, label, button, a, strong, em, b, i, u, small, mark, code, pre';
+    const BLOCKED_TAGS = ['script', 'noscript', 'iframe', 'object', 'embed', 'portal'];
+    const SLIDE_SELECTOR = '.slide, section[data-slide-id], [data-slide-root]';
+    const BLANK_DOCUMENT = `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edited Presentation</title>
+</head>
+<body></body>
+</html>`;
+
+    const SAMPLE_HTML = `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OPL SlideForge 样页微调</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Noto Sans CJK SC', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      color: #12212d;
+      background: linear-gradient(180deg, #f6f2ea 0%, #ede4d5 100%);
+      padding: 36px;
+    }
+    .report {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 32px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(17, 24, 39, 0.08);
+      box-shadow: 0 24px 52px rgba(17, 24, 39, 0.08);
+    }
+    .eyebrow {
+      margin: 0 0 10px;
+      color: #c65d2e;
+      font: 700 12px/1 ui-monospace, monospace;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+    h1 { margin: 0; font-size: 38px; line-height: 1.08; }
+    .summary { margin: 14px 0 0; font-size: 16px; line-height: 1.75; color: #52606d; }
+    .grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 24px; margin-top: 26px; }
+    .card { border-radius: 20px; padding: 20px; background: #faf8f4; border: 1px solid rgba(17, 24, 39, 0.08); }
+    img { width: 100%; border-radius: 16px; display: block; aspect-ratio: 4 / 3; object-fit: cover; }
+  </style>
+</head>
+<body>
+  <main class="report">
+    <p class="eyebrow">SLIDEFORGE WORKBENCH</p>
+    <h1>在预览画布直接微调标题、论点与配图</h1>
+    <p class="summary">所有手工润色与替换图片均被视为合法创作输入，写回工作区时自动剔除编辑器注入痕迹，并可直接打包移交 rednote-steward。</p>
+    <section class="grid">
+      <article class="card">
+        <h2>微调与交付闭环</h2>
+        <ul>
+          <li>点击任意段落或标题即可原位改字</li>
+          <li>点击插图可选择本地高分图即时转成内联资源</li>
+          <li>支持单文件离线导出或写回 OPL 工作区</li>
+        </ul>
+      </article>
+      <article class="card">
+        <img alt="幻灯片示例配图" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 600'%3E%3Crect width='800' height='600' rx='44' fill='%23c65d2e'/%3E%3Ccircle cx='200' cy='160' r='88' fill='%23ffffff' fill-opacity='0.22'/%3E%3Cpath d='M160 430C240 330 336 300 440 320C520 338 594 310 660 230' fill='none' stroke='white' stroke-width='24' stroke-linecap='round'/%3E%3C/svg%3E">
+      </article>
+    </section>
+  </main>
+</body>
+</html>`;
+
+    let renderToken = 0;
+    let activeImage = null;
+    let isUpdatingSourceFromPreview = false;
+    let currentSlideIndex = 0;
+    let expandAllSlides = false;
+
+    const hostState = {
+      connected: false,
+      workspaceRoot: '',
+      activeHtmlPath: '',
+      availableImages: [],
+    };
+
+    function setStatus(message) {
+      syncStatus.textContent = message;
+    }
+
+    function ensureHeadMetadata(doc) {
+      if (!doc.querySelector('meta[charset]')) {
+        const meta = doc.createElement('meta');
+        meta.setAttribute('charset', 'utf-8');
+        doc.head.prepend(meta);
+      }
+      if (!doc.querySelector('meta[name="viewport"]')) {
+        const viewport = doc.createElement('meta');
+        viewport.name = 'viewport';
+        viewport.content = 'width=device-width, initial-scale=1';
+        doc.head.appendChild(viewport);
+      }
+      if (!doc.title.trim()) {
+        doc.title = 'Edited Presentation';
+      }
+    }
+
+    function materializeRedcubeSlidesIfPresent(rawHtml) {
+      if (!rawHtml.includes('id="slide-display-area"') || !rawHtml.includes('const slidesData =')) {
+        return rawHtml;
+      }
+      const match = rawHtml.match(/const\s+slidesData\s*=\s*(\[[\s\S]*?\]);\s*const\s+slideDisplayArea/);
+      if (!match) return rawHtml;
+      try {
+        const parsedSlides = JSON.parse(match[1]);
+        if (!Array.isArray(parsedSlides) || !parsedSlides.length) return rawHtml;
+        const tempDoc = new DOMParser().parseFromString(rawHtml, 'text/html');
+        const area = tempDoc.getElementById('slide-display-area');
+        if (area && area.children.length === 0) {
+          parsedSlides.forEach((slide, idx) => {
+            const div = tempDoc.createElement('div');
+            div.className = idx === 0 ? 'slide visible' : 'slide';
+            div.innerHTML = '<div class="slide-content-wrapper">' + String(slide.content || '') + '</div>';
+            area.appendChild(div);
+          });
+          return '<!doctype html>\n' + new XMLSerializer().serializeToString(tempDoc);
+        }
+      } catch {
+        return rawHtml;
+      }
+      return rawHtml;
+    }
+
+    function sanitizeDocument(doc) {
+      BLOCKED_TAGS.forEach((tagName) => {
+        doc.querySelectorAll(tagName).forEach((element) => element.remove());
+      });
+
+      doc.querySelectorAll('script').forEach((element) => element.remove());
+
+      doc.querySelectorAll('*').forEach((element) => {
+        Array.from(element.attributes).forEach((attribute) => {
+          const name = attribute.name.toLowerCase();
+          const value = attribute.value.trim().toLowerCase();
+
+          if (name.startsWith('on')) {
+            element.removeAttribute(attribute.name);
+            return;
+          }
+
+          if ((name === 'href' || name === 'xlink:href') && value.startsWith('javascript:')) {
+            element.removeAttribute(attribute.name);
+          }
+        });
+      });
+
+      ensureHeadMetadata(doc);
+      return doc;
+    }
+
+    function hasDirectTextNode(element) {
+      return Array.from(element.childNodes).some((node) => {
+        return node.nodeType === Node.TEXT_NODE && node.textContent.trim();
+      });
+    }
+
+    function parseSourceToDocument(rawHtml) {
+      const normalized = materializeRedcubeSlidesIfPresent(rawHtml.trim() ? rawHtml : BLANK_DOCUMENT);
+      const doc = new DOMParser().parseFromString(normalized, 'text/html');
+      return sanitizeDocument(doc);
+    }
+
+    function createEditorOverlayStyle(doc) {
+      const style = doc.createElement('style');
+      style.dataset.editorStyle = 'true';
+      style.textContent = `
+        html { min-height: 100%; background: #ffffff; }
+        body { min-height: 100vh; }
+        [data-editor-editable="true"] {
+          cursor: text;
+          outline: 1px dashed transparent;
+          outline-offset: 3px;
+          transition: outline-color 140ms ease, box-shadow 140ms ease;
+        }
+        [data-editor-editable="true"]:hover {
+          outline-color: rgba(198, 93, 46, 0.36);
+        }
+        [data-editor-editable="true"]:focus {
+          outline-color: rgba(198, 93, 46, 0.65);
+          box-shadow: 0 0 0 4px rgba(198, 93, 46, 0.14);
+        }
+        img[data-editor-image="true"] {
+          cursor: pointer;
+          outline: 2px solid transparent;
+          outline-offset: 5px;
+          transition: outline-color 140ms ease;
+        }
+        img[data-editor-image="true"]:hover {
+          outline-color: rgba(198, 93, 46, 0.52);
+        }
+        [data-editor-slide-hidden="true"] {
+          display: none !important;
+        }
+        .slide[data-editor-slide-expanded="true"] {
+          position: relative !important;
+          opacity: 1 !important;
+          visibility: visible !important;
+          margin-bottom: 24px !important;
+        }
+      `;
+      doc.head.appendChild(style);
+    }
+
+    function getPreviewSlides(doc) {
+      if (!doc) return [];
+      const explicitSlides = Array.from(doc.querySelectorAll('.slide'));
+      if (explicitSlides.length > 1) return explicitSlides;
+      const sectionSlides = Array.from(doc.querySelectorAll(SLIDE_SELECTOR));
+      return sectionSlides.length > 1 ? sectionSlides : [];
+    }
+
+    function updateSlidePagination() {
+      const doc = previewFrame.contentDocument;
+      const slides = getPreviewSlides(doc);
+      if (slides.length <= 1) {
+        slideNav.hidden = true;
+        return;
+      }
+      slideNav.hidden = false;
+      currentSlideIndex = Math.max(0, Math.min(currentSlideIndex, slides.length - 1));
+      slides.forEach((slide, idx) => {
+        if (expandAllSlides) {
+          slide.removeAttribute('data-editor-slide-hidden');
+          slide.dataset.editorSlideExpanded = 'true';
+        } else {
+          slide.removeAttribute('data-editor-slide-expanded');
+          if (slide.classList.contains('slide')) {
+            slide.classList.toggle('visible', idx === currentSlideIndex);
+          } else if (idx === currentSlideIndex) {
+            slide.removeAttribute('data-editor-slide-hidden');
+          } else {
+            slide.dataset.editorSlideHidden = 'true';
+          }
+        }
+      });
+      slideCounter.textContent = expandAllSlides ? `全部 ${slides.length} 页` : `${currentSlideIndex + 1} / ${slides.length}`;
+      slidePrev.disabled = expandAllSlides || currentSlideIndex === 0;
+      slideNext.disabled = expandAllSlides || currentSlideIndex === slides.length - 1;
+      slideShowAll.textContent = expandAllSlides ? '单页视图' : '全部展开';
+    }
+
+    function decoratePreviewDocument(doc) {
+      createEditorOverlayStyle(doc);
+
+      doc.querySelectorAll(EDITABLE_SELECTOR).forEach((element) => {
+        const tagName = element.tagName.toLowerCase();
+        const hasMeaningfulText = hasDirectTextNode(element) || element.children.length === 0;
+
+        if (tagName === 'div' && !hasMeaningfulText) {
+          return;
+        }
+        if (element.closest('[data-editor-editable="true"]')) {
+          return;
+        }
+
+        element.setAttribute('contenteditable', 'true');
+        element.setAttribute('spellcheck', 'false');
+        element.dataset.editorEditable = 'true';
+
+        if (tagName === 'a') {
+          element.dataset.editorLink = 'true';
+        }
+      });
+
+      doc.querySelectorAll('img').forEach((image) => {
+        image.dataset.editorImage = 'true';
+        image.setAttribute('draggable', 'false');
+      });
+      updateSlidePagination();
+    }
+
+    function documentToHtml(doc) {
+      const serializer = new XMLSerializer();
+      return '<!doctype html>\n' + serializer.serializeToString(doc);
+    }
+
+    function cleanupEditorArtifacts(doc) {
+      doc.querySelectorAll('[data-editor-style]').forEach((element) => element.remove());
+
+      doc.querySelectorAll('[data-editor-editable]').forEach((element) => {
+        element.removeAttribute('contenteditable');
+        element.removeAttribute('spellcheck');
+        element.removeAttribute('data-editor-editable');
+        element.removeAttribute('data-editor-link');
+      });
+
+      doc.querySelectorAll('[data-editor-image]').forEach((image) => {
+        image.removeAttribute('data-editor-image');
+      });
+
+      doc.querySelectorAll('[data-editor-slide-hidden], [data-editor-slide-expanded]').forEach((slide) => {
+        slide.removeAttribute('data-editor-slide-hidden');
+        slide.removeAttribute('data-editor-slide-expanded');
+      });
+
+      sanitizeDocument(doc);
+      return doc;
+    }
+
+    function serializeCurrentDocument() {
+      const liveDoc = previewFrame.contentDocument;
+      const doc = liveDoc
+        ? new DOMParser().parseFromString(documentToHtml(liveDoc), 'text/html')
+        : parseSourceToDocument(sourceInput.value);
+
+      cleanupEditorArtifacts(doc);
+      return documentToHtml(doc);
+    }
+
+    function syncSourceFromPreview(message) {
+      if (!previewFrame.contentDocument) return;
+      isUpdatingSourceFromPreview = true;
+      sourceInput.value = serializeCurrentDocument();
+      isUpdatingSourceFromPreview = false;
+      setStatus(message);
+    }
+
+    function openImagePickerFor(image) {
+      activeImage = image;
+      imagePicker.value = '';
+      imagePicker.click();
+    }
+
+    function attachPreviewEvents(doc) {
+      doc.addEventListener('input', () => syncSourceFromPreview('预览修改已同步到代码区'), true);
+
+      doc.addEventListener('click', (event) => {
+        const image = event.target.closest('img');
+        if (image) {
+          event.preventDefault();
+          openImagePickerFor(image);
+          return;
+        }
+        const link = event.target.closest('a');
+        if (link) {
+          event.preventDefault();
+        }
+      }, true);
+    }
+
+    function renderPreviewNow() {
+      const doc = parseSourceToDocument(sourceInput.value);
+      previewFrame.srcdoc = documentToHtml(doc);
+      setStatus('预览已更新');
+    }
+
+    function scheduleRender() {
+      cancelAnimationFrame(renderToken);
+      renderToken = requestAnimationFrame(renderPreviewNow);
+    }
+
+    function exportDocument() {
+      const finalHtml = serializeCurrentDocument();
+      const blob = new Blob([finalHtml], { type: 'text/html;charset=utf-8' });
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+
+      link.href = objectUrl;
+      link.download = 'edited_presentation.html';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setStatus('已导出 edited_presentation.html');
+    }
+
+    slidePrev.addEventListener('click', () => {
+      if (currentSlideIndex > 0) {
+        currentSlideIndex -= 1;
+        updateSlidePagination();
+      }
+    });
+
+    slideNext.addEventListener('click', () => {
+      currentSlideIndex += 1;
+      updateSlidePagination();
+    });
+
+    slideShowAll.addEventListener('click', () => {
+      expandAllSlides = !expandAllSlides;
+      updateSlidePagination();
+    });
+
+    toggleButton.addEventListener('click', () => {
+      const collapsed = document.body.dataset.panelCollapsed === 'true';
+      const nextCollapsed = String(!collapsed);
+      document.body.dataset.panelCollapsed = nextCollapsed;
+      toggleButton.textContent = nextCollapsed === 'true' ? '展开代码区' : '折叠代码区';
+      toggleButton.setAttribute('aria-expanded', String(nextCollapsed !== 'true'));
+    });
+
+    sourceInput.addEventListener('input', () => {
+      if (isUpdatingSourceFromPreview) return;
+      scheduleRender();
+    });
+
+    previewFrame.addEventListener('load', () => {
+      const doc = previewFrame.contentDocument;
+      if (!doc) return;
+      decoratePreviewDocument(doc);
+      attachPreviewEvents(doc);
+      setStatus(hostState.activeHtmlPath ? `已加载 ${hostState.activeHtmlPath}` : '预览已就绪，可直接编辑文字与图片');
+    });
+
+    imagePicker.addEventListener('change', () => {
+      const [file] = imagePicker.files || [];
+      if (!file || !activeImage) return;
+
+      const reader = new FileReader();
+      reader.addEventListener('load', () => {
+        if (!activeImage || !activeImage.isConnected) {
+          activeImage = null;
+          return;
+        }
+        activeImage.src = String(reader.result);
+        activeImage.removeAttribute('srcset');
+        syncSourceFromPreview('图片已替换并同步为 Base64');
+        activeImage = null;
+      });
+      reader.readAsDataURL(file);
+    });
+
+    exportButton.addEventListener('click', exportDocument);
+
+    // -------------------------------------------------------------------------
+    // Zero-Dependency OPL Studio MCP App (`ext-apps` 2026-01-26) JSON-RPC Bridge
+    // -------------------------------------------------------------------------
+    class McpAppBridge {
+      constructor() {
+        this.nextId = 1;
+        this.pending = new Map();
+        this.connected = false;
+        window.addEventListener('message', (event) => this.handleMessage(event));
+      }
+
+      handleMessage(event) {
+        if (window.parent && event.source !== window.parent) return;
+        const msg = event.data;
+        if (!msg || msg.jsonrpc !== '2.0') return;
+
+        if (msg.id !== undefined && (msg.result !== undefined || msg.error !== undefined)) {
+          const waiter = this.pending.get(msg.id);
+          if (waiter) {
+            this.pending.delete(msg.id);
+            if (msg.error) waiter.reject(new Error(msg.error.message || 'MCP host error'));
+            else waiter.resolve(msg.result);
+          }
+          return;
+        }
+
+        if (msg.method === 'ping' && msg.id !== undefined) {
+          window.parent.postMessage({ jsonrpc: '2.0', id: msg.id, result: {} }, '*');
+          return;
+        }
+        if (msg.method === 'ui/resource-teardown' && msg.id !== undefined) {
+          window.parent.postMessage({ jsonrpc: '2.0', id: msg.id, result: {} }, '*');
+          return;
+        }
+        if (msg.method === 'ui/notifications/host-context-changed') {
+          applyHostContext(msg.params || {});
+        } else if (msg.method === 'ui/notifications/tool-result') {
+          const payload = msg.params?.structuredContent;
+          if (payload) applyWorkspacePayload(payload);
+        }
+      }
+
+      request(method, params = {}, timeoutMs = 15000) {
+        const id = this.nextId++;
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            this.pending.delete(id);
+            reject(new Error(`MCP request timed out: ${method}`));
+          }, timeoutMs);
+          this.pending.set(id, {
+            resolve: (val) => { clearTimeout(timer); resolve(val); },
+            reject: (err) => { clearTimeout(timer); reject(err); },
+          });
+          window.parent.postMessage({ jsonrpc: '2.0', id, method, params }, '*');
+        });
+      }
+
+      notify(method, params = {}) {
+        window.parent.postMessage({ jsonrpc: '2.0', method, params }, '*');
+      }
+
+      async connect() {
+        if (window.parent === window) return false;
+        try {
+          const initResult = await this.request('ui/initialize', {
+            protocolVersion: '2026-01-26',
+            appInfo: { name: 'OPL SlideForge Slide Editor', version: '0.3.19' },
+            appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
+          }, 2500);
+          this.connected = true;
+          if (initResult?.hostContext) applyHostContext(initResult.hostContext);
+          this.notify('ui/notifications/initialized', {});
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      async callTool(name, args = {}) {
+        const res = await this.request('tools/call', { name, arguments: args });
+        if (res?.isError) {
+          throw new Error(res.structuredContent?.error || res.content?.[0]?.text || '工具执行失败');
+        }
+        return res?.structuredContent || {};
+      }
+
+      async syncModelContext(structuredContent) {
+        if (!this.connected) return;
+        try {
+          await this.request('ui/update-model-context', { structuredContent }, 3000);
+        } catch {
+          // Host context sync is best-effort.
+        }
+      }
+    }
+
+    const mcpBridge = new McpAppBridge();
+
+    function applyHostContext(ctx = {}) {
+      if (ctx.theme === 'dark' || ctx.theme === 'light') {
+        document.documentElement.dataset.theme = ctx.theme;
+        document.documentElement.style.colorScheme = ctx.theme;
+      }
+      if (ctx.styles?.variables && typeof ctx.styles.variables === 'object') {
+        for (const [k, v] of Object.entries(ctx.styles.variables)) {
+          if (typeof v === 'string') document.documentElement.style.setProperty(k, v);
+        }
+      }
+    }
+
+    function applyWorkspacePayload(data) {
+      if (data.workspace_root) hostState.workspaceRoot = data.workspace_root;
+      if (Array.isArray(data.available_images)) hostState.availableImages = data.available_images;
+      if (Array.isArray(data.html_files)) {
+        fileSelect.replaceChildren();
+        data.html_files.forEach((relPath) => {
+          const opt = document.createElement('option');
+          opt.value = relPath;
+          opt.textContent = relPath;
+          fileSelect.appendChild(opt);
+        });
+      }
+      if (typeof data.html === 'string' && data.html.trim()) {
+        hostState.activeHtmlPath = data.html_path || '';
+        activeFileLabel.textContent = hostState.activeHtmlPath || '已加载工作区幻灯片';
+        if (hostState.activeHtmlPath) fileSelect.value = hostState.activeHtmlPath;
+        sourceInput.value = data.html;
+        currentSlideIndex = 0;
+        scheduleRender();
+      }
+      hostBar.hidden = !hostState.connected;
+      saveWorkspaceButton.hidden = !hostState.connected;
+      openRednoteButton.hidden = !hostState.connected;
+    }
+
+    reloadFileButton.addEventListener('click', async () => {
+      const target = fileSelect.value;
+      if (!target || !mcpBridge.connected) return;
+      try {
+        setStatus('正在读取工作区 HTML…');
+        const loaded = await mcpBridge.callTool('slide_editor_load', { html_path: target });
+        applyWorkspacePayload(loaded);
+      } catch (err) {
+        setStatus(err.message);
+      }
+    });
+
+    saveWorkspaceButton.addEventListener('click', async () => {
+      if (!mcpBridge.connected) return;
+      const targetPath = hostState.activeHtmlPath || 'deliverables/edited_presentation.html';
+      try {
+        setStatus('正在保存回工作区…');
+        const finalHtml = serializeCurrentDocument();
+        const saved = await mcpBridge.callTool('slide_editor_save', {
+          html_path: targetPath,
+          html: finalHtml,
+        });
+        hostState.activeHtmlPath = saved.html_path || targetPath;
+        activeFileLabel.textContent = `${hostState.activeHtmlPath} (${saved.sha256?.slice(0, 12) || 'saved'})`;
+        setStatus(`已写回 ${hostState.activeHtmlPath}`);
+        await mcpBridge.syncModelContext({
+          slide_editor: {
+            edited_html_path: hostState.activeHtmlPath,
+            sha256: saved.sha256,
+            bytes: saved.bytes,
+          },
+        });
+      } catch (err) {
+        setStatus(err.message);
+      }
+    });
+
+    function updateRednoteCounters() {
+      rnTitleCount.textContent = `${[...rnTitle.value].length}/20`;
+      rnBodyCount.textContent = `${[...rnBody.value].length}/1000`;
+    }
+    rnTitle.addEventListener('input', updateRednoteCounters);
+    rnBody.addEventListener('input', updateRednoteCounters);
+
+    openRednoteButton.addEventListener('click', () => {
+      const doc = previewFrame.contentDocument;
+      if (doc && !rnTitle.value.trim()) {
+        const heading = doc.querySelector('h1, h2')?.textContent?.trim() || doc.title || '';
+        rnTitle.value = [...heading].slice(0, 20).join('');
+      }
+      if (doc && !rnBody.value.trim()) {
+        const paras = Array.from(doc.querySelectorAll('p, li'))
+          .map((el) => el.textContent.trim())
+          .filter(Boolean)
+          .slice(0, 6);
+        rnBody.value = [...paras.join('\n')].slice(0, 900).join('');
+      }
+      updateRednoteCounters();
+      rednoteDrawer.hidden = false;
+    });
+
+    document.getElementById('close-rednote-drawer').addEventListener('click', () => {
+      rednoteDrawer.hidden = true;
+    });
+
+    document.getElementById('submit-rednote-bundle').addEventListener('click', async () => {
+      if (!mcpBridge.connected) return;
+      try {
+        setStatus('正在生成 rednote-steward post.json 制品包…');
+        const topics = rnTopics.value
+          .split(/[,，]/)
+          .map((t) => t.trim())
+          .filter(Boolean);
+        const exported = await mcpBridge.callTool('rednote_export_post_bundle', {
+          bundle_dir: rnBundleDir.value.trim() || 'deliverables/rednote-bundle',
+          account: rnAccount.value.trim() || 'default',
+          title: rnTitle.value.trim(),
+          body: rnBody.value.trim(),
+          topics,
+          images: hostState.availableImages,
+          source_html_path: hostState.activeHtmlPath || undefined,
+          enqueue: rnEnqueue.checked,
+        });
+        rednoteDrawer.hidden = true;
+        setStatus(exported.enqueued ? '已生成 post.json 并入队 rednote-steward' : `已生成 post.json (${exported.fingerprint?.slice(0, 10)})`);
+        await mcpBridge.syncModelContext({ rednote_handoff: exported });
+      } catch (err) {
+        setStatus(err.message);
+      }
+    });
+
+    sourceInput.value = SAMPLE_HTML;
+    scheduleRender();
+
+    mcpBridge.connect().then(async (connected) => {
+      hostState.connected = connected;
+      if (!connected) return;
+      hostBar.hidden = false;
+      saveWorkspaceButton.hidden = false;
+      openRednoteButton.hidden = false;
+      try {
+        const listing = await mcpBridge.callTool('slide_editor_list_files', {});
+        applyWorkspacePayload(listing);
+      } catch {
+        // Workspace listing is optional until a workspace_root is configured.
+      }
+    });
+  </script>
+</body>
+</html>

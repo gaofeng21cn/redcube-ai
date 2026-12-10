@@ -32,6 +32,11 @@ Review and revision stay in the same project. Feedback is tied to specific pages
 
 > “Use the style we chose last time to turn this explainer into a set of Xiaohongshu posts. Flag the images you need from me and the pages that changed.”
 
+## Fine-tune in place and hand off cleanly
+
+- **Embedded Slide Visual Fine-Tuner (`ui://rca/slide-editor.html`)**: Open any HTML presentation or card set inside OPL Studio's embedded MCP App (`apps/slide-editor/slide-editor.html`)—or directly in a browser—to edit copy inline, swap local images without leaving editor script residue, inspect exported `.pptx` structure via `officecli`, and write clean HTML back to your workspace.
+- **Standard `rednote-steward` Package Handoff (`post.json`)**: For Xiaohongshu deliverables, `./bin/rca-rednote-bundle` packages verified 3:4 cards, normalized copy, extracted topics, and `media-lineage.json` provenance into a standard `post.json` bundle ready for `rednote-steward` (`xhs-ops prepare`).
+
 ## Get started
 
 Install **OPL SlideForge** from the OPL Software Center. Open a project and share the material you have, the audience, and your delivery format. Start with a reviewable outline or sample pages. [Usage guide](docs/product/human_quickstart.md) · [Current status](docs/status.md)
