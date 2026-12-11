@@ -7,94 +7,108 @@
   <style>
     :root {
       color-scheme: light dark;
-      --bg: #f3efe6;
-      --bg-strong: #ebe3d6;
-      --surface: rgba(255, 252, 246, 0.88);
-      --surface-strong: rgba(255, 255, 255, 0.96);
-      --surface-muted: rgba(245, 239, 229, 0.88);
-      --border: rgba(84, 68, 43, 0.14);
-      --border-strong: rgba(84, 68, 43, 0.24);
-      --text-main: #111827;
-      --text-subtle: #4b5563;
+      --opl-bg-surface: #ffffff;
+      --opl-bg-subtle: #f5f5f7;
+      --opl-border: #e5e5e5;
+      --opl-border-strong: #d1d5db;
+      --opl-accent: #0369a1;
+      --bg: #fafafa;
+      --bg-strong: #f5f5f7;
+      --surface: rgba(255, 255, 255, 0.90);
+      --surface-strong: #ffffff;
+      --surface-muted: #f5f5f7;
+      --border: #e5e5e5;
+      --border-strong: #d1d5db;
+      --text-main: #171717;
+      --text-subtle: #404040;
       --text-faint: #6b7280;
-      --accent: #c65d2e;
-      --accent-strong: #9f441c;
-      --accent-soft: rgba(198, 93, 46, 0.14);
-      --teal: #0f766e;
-      --shadow-lg: 0 22px 60px rgba(45, 39, 26, 0.12);
-      --shadow-md: 0 14px 32px rgba(45, 39, 26, 0.08);
-      --code-bg: rgba(252, 249, 243, 0.96);
-      --preview-bg: rgba(255, 255, 255, 0.96);
-      --radius-xl: 24px;
-      --radius-lg: 18px;
-      --radius-md: 14px;
-      --toolbar-height: 72px;
+      --accent: #0369a1;
+      --accent-strong: #075985;
+      --accent-soft: #f0f9ff;
+      --teal: #15803d;
+      --shadow-lg: 0 12px 32px rgba(17, 17, 17, 0.06);
+      --shadow-md: 0 4px 16px rgba(17, 17, 17, 0.04);
+      --code-bg: #fafafa;
+      --preview-bg: #f5f5f7;
+      --radius-xl: 16px;
+      --radius-lg: 12px;
+      --radius-md: 10px;
+      --toolbar-height: 56px;
       --code-panel-width: 410px;
-      --code-panel-collapsed-width: 72px;
+      --code-panel-collapsed-width: 64px;
     }
 
     html[data-theme="dark"] {
-      --bg: #0d1418;
-      --bg-strong: #111c22;
-      --surface: rgba(15, 22, 28, 0.88);
-      --surface-strong: rgba(18, 28, 35, 0.96);
-      --surface-muted: rgba(11, 18, 23, 0.92);
-      --border: rgba(156, 174, 183, 0.16);
-      --border-strong: rgba(156, 174, 183, 0.26);
-      --text-main: #ecf4ef;
-      --text-subtle: #b7c4cb;
-      --text-faint: #8ca0aa;
-      --accent: #f28b5b;
-      --accent-strong: #ff9f70;
-      --accent-soft: rgba(242, 139, 91, 0.16);
-      --teal: #2dd4bf;
-      --shadow-lg: 0 24px 72px rgba(0, 0, 0, 0.36);
-      --shadow-md: 0 16px 38px rgba(0, 0, 0, 0.24);
-      --code-bg: rgba(12, 19, 24, 0.96);
-      --preview-bg: rgba(10, 17, 22, 0.98);
+      --opl-bg-surface: #161921;
+      --opl-bg-subtle: #13151b;
+      --opl-border: rgba(255, 255, 255, 0.11);
+      --opl-border-strong: rgba(255, 255, 255, 0.18);
+      --opl-accent: #38bdf8;
+      --bg: #0c0d10;
+      --bg-strong: #13151b;
+      --surface: rgba(22, 25, 33, 0.90);
+      --surface-strong: #161921;
+      --surface-muted: #13151b;
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --text-main: #f3f4f6;
+      --text-subtle: #b4bac8;
+      --text-faint: #8b93a6;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --teal: #22c55e;
+      --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.45);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.32);
+      --code-bg: #13151b;
+      --preview-bg: #0c0d10;
     }
 
     @media (prefers-color-scheme: dark) {
       html:not([data-theme="light"]) {
-        --bg: #0d1418;
-        --bg-strong: #111c22;
-        --surface: rgba(15, 22, 28, 0.88);
-        --surface-strong: rgba(18, 28, 35, 0.96);
-        --surface-muted: rgba(11, 18, 23, 0.92);
-        --border: rgba(156, 174, 183, 0.16);
-        --border-strong: rgba(156, 174, 183, 0.26);
-        --text-main: #ecf4ef;
-        --text-subtle: #b7c4cb;
-        --text-faint: #8ca0aa;
-        --accent: #f28b5b;
-        --accent-strong: #ff9f70;
-        --accent-soft: rgba(242, 139, 91, 0.16);
-        --teal: #2dd4bf;
-        --shadow-lg: 0 24px 72px rgba(0, 0, 0, 0.36);
-        --shadow-md: 0 16px 38px rgba(0, 0, 0, 0.24);
-        --code-bg: rgba(12, 19, 24, 0.96);
-        --preview-bg: rgba(10, 17, 22, 0.98);
+        --opl-bg-surface: #161921;
+        --opl-bg-subtle: #13151b;
+        --opl-border: rgba(255, 255, 255, 0.11);
+        --opl-border-strong: rgba(255, 255, 255, 0.18);
+        --opl-accent: #38bdf8;
+        --bg: #0c0d10;
+        --bg-strong: #13151b;
+        --surface: rgba(22, 25, 33, 0.90);
+        --surface-strong: #161921;
+        --surface-muted: #13151b;
+        --border: rgba(255, 255, 255, 0.11);
+        --border-strong: rgba(255, 255, 255, 0.18);
+        --text-main: #f3f4f6;
+        --text-subtle: #b4bac8;
+        --text-faint: #8b93a6;
+        --accent: #38bdf8;
+        --accent-strong: #0284c7;
+        --accent-soft: rgba(56, 189, 248, 0.14);
+        --teal: #22c55e;
+        --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.45);
+        --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.32);
+        --code-bg: #13151b;
+        --preview-bg: #0c0d10;
       }
     }
+    .opl-wb-brand { display: inline-flex; align-items: center; gap: 8px; }
+    .opl-wb-mark { width: 22px; height: 22px; flex-shrink: 0; }
 
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
     body {
       font-family: 'Noto Sans CJK SC', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
       color: var(--text-main);
-      background:
-        radial-gradient(circle at top left, rgba(198, 93, 46, 0.13), transparent 28%),
-        radial-gradient(circle at bottom right, rgba(15, 118, 110, 0.12), transparent 30%),
-        linear-gradient(180deg, var(--bg) 0%, var(--bg-strong) 100%);
+      background: var(--bg);
       overflow: hidden;
     }
 
     .app-shell {
       height: 100vh;
-      display: grid;
-      grid-template-rows: auto auto 1fr;
-      gap: 14px;
-      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 16px;
     }
 
     .toolbar {
@@ -211,7 +225,7 @@
       color: #ffffff;
       font-size: 13px;
       font-weight: 650;
-      box-shadow: 0 12px 26px rgba(198, 93, 46, 0.24);
+      box-shadow: 0 6px 18px rgba(3, 105, 161, 0.20);
     }
 
     .host-bar {
@@ -248,6 +262,7 @@
     }
 
     .workspace {
+      flex: 1;
       min-height: 0;
       display: grid;
       grid-template-columns: minmax(0, var(--code-panel-width)) minmax(0, 1fr);
@@ -460,7 +475,7 @@
   <div class="app-shell">
     <header class="toolbar">
       <div class="toolbar__meta">
-        <p class="eyebrow">OPL SlideForge · Embedded MCP App</p>
+        <div class="opl-wb-brand"><svg class="opl-wb-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="var(--opl-bg-surface,#ffffff)" stroke="var(--opl-border,#e5e5e5)"/><path d="M5.4 11.4A6.8 6.8 0 0 1 11.2 5.3" stroke="#3b5998" stroke-width="2.1" stroke-linecap="round"/><path d="M13.6 5.4A6.8 6.8 0 0 1 18.5 10.1" stroke="#10b981" stroke-width="2.1" stroke-linecap="round"/><path d="M18.3 14.3A6.8 6.8 0 0 1 5.7 14.2" stroke="var(--opl-accent,#0369a1)" stroke-width="2.1" stroke-linecap="round"/><circle cx="18.7" cy="12.1" r="1.7" fill="#f59e0b"/><rect x="8.3" y="7.8" width="7.4" height="8.6" rx="1.7" fill="var(--opl-bg-subtle,#f5f5f7)" stroke="var(--opl-border-strong,#d1d5db)" stroke-width="0.9"/><rect x="9.6" y="9.3" width="2.6" height="1.8" rx="0.5" fill="var(--opl-accent,#0369a1)"/><path d="M9.6 12.6h4.6M9.6 14.3h3.4" stroke="#10b981" stroke-width="1.1" stroke-linecap="round"/></svg><p class="eyebrow" style="margin:0">OPL / SlideForge · Embedded MCP App</p></div>
         <h1 class="title">幻灯片与图文可视化微调器</h1>
         <p class="subtitle">左侧编辑 HTML 源码，右侧受限沙箱实时点字改稿、点击图片本地替换，支持写回工作区与一键生成 rednote-steward 标准 post.json 制品包。</p>
       </div>
