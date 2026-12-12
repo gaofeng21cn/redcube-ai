@@ -1,11 +1,11 @@
 ---
 name: redcube-ai
-description: Use when Codex needs RedCube AI (RCA) to create, revise, review, or package a visual deliverable such as a slide deck/PPT, poster, social visual, or visual handoff.
+description: Use OPL SlideForge to create, revise, review or export slide decks, posters and social visuals. For simple text extraction, use a document reader.
 ---
 
-# RedCube AI
+# OPL SlideForge
 
-Canonical OPL Agent and Package id is `rca`; `redcube-ai` is the repository, Codex plugin, and Skill carrier name. Operate RCA only through its installed OPL-generated interfaces and hosted StageRun.
+OPL SlideForge uses the `opl-slideforge` repository. The package and agent ID remains `rca` (RCA). Codex invokes it as `redcube-ai` for compatibility. Use its installed OPL interfaces and hosted StageRun.
 
 ## Admission
 
