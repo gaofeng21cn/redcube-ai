@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/redcube-ai-logo-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/branding/redcube-ai-logo.webp" />
-    <img src="assets/branding/redcube-ai-logo.webp" alt="OPL SlideForge 标志" width="132" decoding="async" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/opl-slideforge-logo-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/opl-slideforge-logo.webp" />
+    <img src="assets/branding/opl-slideforge-logo.webp" alt="OPL SlideForge 标志" width="132" decoding="async" />
   </picture>
 </p>
 
