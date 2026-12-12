@@ -18,7 +18,7 @@
     },
     "publisher": "one-person-lab",
     "license": "Apache-2.0",
-    "icon": "assets/branding/redcube-ai-logo.png",
+    "icon": "assets/branding/opl-slideforge-logo.png",
     "repository": "https://github.com/gaofeng21cn/opl-slideforge",
     "homepage": "https://github.com/gaofeng21cn/opl-slideforge",
     "maturity": "stable",
@@ -198,7 +198,7 @@
       "sync_enabled": true,
       "plugin_name": "redcube-ai",
       "category": "Creative",
-      "brand_color": "#C65D2E",
+      "brand_color": "#0369A1",
       "capabilities": [
         "Interactive",
         "Write"
