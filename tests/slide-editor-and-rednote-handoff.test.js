@@ -398,3 +398,72 @@ test('SM-058a: rednote bundle prunes stale assets, writes two-phase handoff rece
     /TERMINAL_STATE_CONFLICT/,
   );
 });
+
+test('SE-011a: slide_editor_inspect_office runs text and issues probes concurrently without blocking event loop and enforces SIGKILL timeout', async () => {
+  const ws = mkUserScopedTestWorkspace('slideforge-se011a-async-office-');
+  mkdirSync(path.join(ws, 'deliverables'), { recursive: true });
+  writeFileSync(path.join(ws, 'deliverables', 'deck.pptx'), 'placeholder');
+
+  const traceFile = path.join(ws, 'probe-trace.log');
+  const slowOfficeBin = path.join(ws, 'fake-officecli-slow.sh');
+  writeFileSync(
+    slowOfficeBin,
+    `#!/bin/sh\necho "start:$3" >> "${traceFile}"\nsleep 0.2\necho "end:$3" >> "${traceFile}"\necho "mode=$3"\n`,
+    { mode: 0o755 },
+  );
+
+  const dispatcher = createSlideEditorMcpDispatcher({
+    defaultWorkspaceRoot: ws,
+    env: {
+      ...process.env,
+      OPL_PROFILE_WORKSPACE: ws,
+      OPL_OFFICECLI_BIN: slowOfficeBin,
+    },
+  });
+
+  let timerTicks = 0;
+  const interval = setInterval(() => {
+    timerTicks += 1;
+  }, 25);
+
+  const res = await dispatcher.callTool('slide_editor_inspect_office', {
+    office_path: 'deliverables/deck.pptx',
+  });
+  clearInterval(interval);
+
+  assert.equal(res.isError, undefined);
+  assert.equal(res.structuredContent.available, true);
+  assert.equal(res.structuredContent.text_ok, true);
+  assert.equal(res.structuredContent.timed_out, false);
+  assert.equal(res.structuredContent.text_preview, 'mode=text');
+  assert.equal(res.structuredContent.issues_output, 'mode=issues');
+  assert.ok(timerTicks >= 2, `Expected event loop to tick while officecli ran, got ${timerTicks}`);
+  const traceLines = readFileSync(traceFile, 'utf8').trim().split('\n');
+  const firstEndIndex = traceLines.findIndex((line) => line.startsWith('end:'));
+  assert.equal(firstEndIndex, 2, `Expected both probes to start before either exited, got ${traceLines.join(', ')}`);
+
+  const pidFile = path.join(ws, 'wedged.pid');
+  const wedgedOfficeBin = path.join(ws, 'fake-officecli-wedged.sh');
+  writeFileSync(
+    wedgedOfficeBin,
+    `#!/bin/sh\ntrap '' TERM\nif [ "$3" = "text" ]; then echo $$ > "${pidFile}"; fi\nsleep 30\n`,
+    { mode: 0o755 },
+  );
+  const timeoutDispatcher = createSlideEditorMcpDispatcher({
+    defaultWorkspaceRoot: ws,
+    env: {
+      ...process.env,
+      OPL_PROFILE_WORKSPACE: ws,
+      OPL_OFFICECLI_BIN: wedgedOfficeBin,
+      OPL_OFFICECLI_TIMEOUT_MS: '600',
+    },
+  });
+  const timedOutRes = await timeoutDispatcher.callTool('slide_editor_inspect_office', {
+    office_path: 'deliverables/deck.pptx',
+  });
+  assert.equal(timedOutRes.structuredContent.text_ok, false);
+  assert.equal(timedOutRes.structuredContent.timed_out, true);
+  const wedgedPid = Number(readFileSync(pidFile, 'utf8').trim());
+  assert.ok(wedgedPid > 0);
+  assert.throws(() => process.kill(wedgedPid, 0), /ESRCH/);
+});

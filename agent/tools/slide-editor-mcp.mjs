@@ -12,7 +12,7 @@
  *   - `slide_editor_inspect_office`: probes `.pptx`/`.docx` structure & layout issues via `officecli`
  *   - `rednote_export_post_bundle`: packages accepted visuals into a `rednote-steward` `post.json` bundle
  */
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -176,16 +176,16 @@ export function resolveContainedFilePath(workspaceRoot, requestedPath, { mustExi
   return candidate;
 }
 
-function scanWorkspaceAssets(workspaceRoot, maxDepth = 4) {
+async function scanWorkspaceAssets(workspaceRoot, maxDepth = 4) {
   const htmlFiles = [];
   const imageFiles = [];
   const ignored = new Set(['.git', 'node_modules', '.venv', '__pycache__', '.tsbuildinfo']);
 
-  function walk(currentDir, depth) {
+  async function walk(currentDir, depth) {
     if (depth > maxDepth) return;
     let entries = [];
     try {
-      entries = fs.readdirSync(currentDir, { withFileTypes: true });
+      entries = await fsp.readdir(currentDir, { withFileTypes: true });
     } catch {
       return;
     }
@@ -194,19 +194,19 @@ function scanWorkspaceAssets(workspaceRoot, maxDepth = 4) {
       const fullPath = path.join(currentDir, entry.name);
       let realEntry;
       try {
-        realEntry = fs.realpathSync(fullPath);
+        realEntry = await fsp.realpath(fullPath);
       } catch {
         continue;
       }
       if (!isWithinDirectory(workspaceRoot, realEntry)) continue;
       let stat;
       try {
-        stat = fs.statSync(realEntry);
+        stat = await fsp.stat(realEntry);
       } catch {
         continue;
       }
       if (stat.isDirectory()) {
-        walk(realEntry, depth + 1);
+        await walk(realEntry, depth + 1);
       } else if (stat.isFile()) {
         const rel = path.relative(workspaceRoot, realEntry).split(path.sep).join('/');
         const ext = path.extname(entry.name).toLowerCase();
@@ -219,10 +219,89 @@ function scanWorkspaceAssets(workspaceRoot, maxDepth = 4) {
     }
   }
 
-  walk(workspaceRoot, 0);
+  await walk(workspaceRoot, 0);
   htmlFiles.sort();
   imageFiles.sort();
   return { htmlFiles: htmlFiles.slice(0, 60), imageFiles: imageFiles.slice(0, 60) };
+}
+
+function runBoundedAsyncCommand(
+  command,
+  args,
+  { timeoutMs = 30_000, killGraceMs = 1_000, maxOutputBytes = 256 * 1024, env = process.env } = {},
+) {
+  return new Promise((resolve) => {
+    let stdout = '';
+    let stderr = '';
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
+    let settled = false;
+    let timedOut = false;
+    let killTimer = null;
+    let forceFinishTimer = null;
+    const useProcessGroup = process.platform !== 'win32';
+
+    const child = spawn(command, args, {
+      env,
+      detached: useProcessGroup,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    const signalTree = (sig) => {
+      if (useProcessGroup && child.pid > 0) {
+        try {
+          process.kill(-child.pid, sig);
+          return;
+        } catch {}
+      }
+      try {
+        child.kill(sig);
+      } catch {}
+    };
+
+    const finish = (status) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutTimer);
+      if (killTimer) clearTimeout(killTimer);
+      if (forceFinishTimer) clearTimeout(forceFinishTimer);
+      resolve({ status, stdout, stderr, timedOut });
+    };
+
+    const timeoutTimer = setTimeout(() => {
+      timedOut = true;
+      signalTree('SIGTERM');
+      killTimer = setTimeout(() => {
+        signalTree('SIGKILL');
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        forceFinishTimer = setTimeout(() => finish(124), 200);
+        forceFinishTimer.unref?.();
+      }, killGraceMs);
+      killTimer.unref?.();
+    }, timeoutMs);
+    timeoutTimer.unref?.();
+
+    child.stdout?.on('data', (chunk) => {
+      if (stdoutBytes >= maxOutputBytes) return;
+      const slice = chunk.subarray(0, maxOutputBytes - stdoutBytes);
+      stdoutBytes += slice.length;
+      stdout += slice.toString('utf8');
+    });
+    child.stderr?.on('data', (chunk) => {
+      if (stderrBytes >= maxOutputBytes) return;
+      const slice = chunk.subarray(0, maxOutputBytes - stderrBytes);
+      stderrBytes += slice.length;
+      stderr += slice.toString('utf8');
+    });
+    child.once('error', (err) => {
+      stderr += err?.message ?? String(err);
+      finish(null);
+    });
+    child.once('close', (code) => {
+      finish(timedOut ? 124 : code);
+    });
+  });
 }
 
 function resolveOfficeCliBinary(env = process.env) {
@@ -374,7 +453,7 @@ export function createSlideEditorMcpDispatcher({ defaultWorkspaceRoot = null, en
       const wsRoot = resolveAuthorizedWorkspaceRoot(args.workspace_root, effectiveEnv);
 
       if (name === 'slide_editor_list_files' || name === 'open_slide_editor') {
-        const { htmlFiles, imageFiles } = scanWorkspaceAssets(wsRoot);
+        const { htmlFiles, imageFiles } = await scanWorkspaceAssets(wsRoot);
         const payload = {
           workspace_root: wsRoot,
           resource_uri: SLIDE_EDITOR_URI,
@@ -402,7 +481,7 @@ export function createSlideEditorMcpDispatcher({ defaultWorkspaceRoot = null, en
         });
         const html = await fsp.readFile(fileAbs, 'utf8');
         const rel = path.relative(wsRoot, fileAbs).split(path.sep).join('/');
-        const { htmlFiles, imageFiles } = scanWorkspaceAssets(wsRoot);
+        const { htmlFiles, imageFiles } = await scanWorkspaceAssets(wsRoot);
         return formatToolSuccess({
           workspace_root: wsRoot,
           html_path: rel,
@@ -538,13 +617,19 @@ export function createSlideEditorMcpDispatcher({ defaultWorkspaceRoot = null, en
             reason: 'officecli_not_installed',
           });
         }
-        const textRun = spawnSync(officeBin, ['view', officeAbs, 'text'], { encoding: 'utf8', timeout: 30000 });
-        const issuesRun = spawnSync(officeBin, ['view', officeAbs, 'issues'], { encoding: 'utf8', timeout: 30000 });
+        const timeoutMs = Number(effectiveEnv.OPL_OFFICECLI_TIMEOUT_MS) > 0
+          ? Number(effectiveEnv.OPL_OFFICECLI_TIMEOUT_MS)
+          : 30_000;
+        const [textRun, issuesRun] = await Promise.all([
+          runBoundedAsyncCommand(officeBin, ['view', officeAbs, 'text'], { timeoutMs, env: effectiveEnv }),
+          runBoundedAsyncCommand(officeBin, ['view', officeAbs, 'issues'], { timeoutMs, env: effectiveEnv }),
+        ]);
         return formatToolSuccess({
           available: true,
           office_path: rel,
           officecli_path: officeBin,
-          text_ok: textRun.status === 0,
+          text_ok: textRun.status === 0 && !textRun.timedOut,
+          timed_out: Boolean(textRun.timedOut || issuesRun.timedOut),
           text_preview: String(textRun.stdout || '').trim().slice(0, 8000),
           issues_output: String(issuesRun.stdout || '').trim().slice(0, 4000),
         });
