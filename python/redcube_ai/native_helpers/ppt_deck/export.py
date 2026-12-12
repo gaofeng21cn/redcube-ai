@@ -2,8 +2,10 @@
 import argparse
 from io import BytesIO
 import json
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 from PIL import Image
@@ -17,6 +19,42 @@ from .image_export_readback import readback_pdf, readback_pptx, scan_qr
 def fail(message: str) -> None:
     print(message, file=sys.stderr)
     raise SystemExit(1)
+
+
+def _atomic_write_via_temp(target: Path, writer_fn) -> None:
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f'.{target.name}.tmp-',
+        suffix=target.suffix,
+        dir=str(target.parent),
+    )
+    tmp_path = Path(tmp_name)
+    try:
+        os.close(fd)
+        writer_fn(tmp_path)
+        with tmp_path.open('rb+') as handle:
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, target)
+    except BaseException:
+        try:
+            if tmp_path.exists():
+                tmp_path.unlink()
+        except OSError:
+            pass
+        raise
+
+
+def _stage_temp_artifact(target: Path) -> Path:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f'.{target.name}.stage-',
+        suffix=target.suffix,
+        dir=str(target.parent),
+    )
+    os.close(fd)
+    return Path(tmp_name)
 
 
 def list_screenshots(screenshots_dir: Path):
@@ -43,8 +81,7 @@ def build_pptx(images, output_pptx: Path):
             shape.crop_left, shape.crop_top, shape.crop_right, shape.crop_bottom = asset['crop_ltrb']
         if page['notes']:
             slide.notes_slide.notes_text_frame.text = page['notes']
-    output_pptx.parent.mkdir(parents=True, exist_ok=True)
-    prs.save(str(output_pptx))
+    _atomic_write_via_temp(Path(output_pptx), lambda tmp_path: prs.save(str(tmp_path)))
 
 
 def compose_page(page):
@@ -75,7 +112,6 @@ def build_pdf(images, output_pdf: Path):
     from pypdf import PdfReader, PdfWriter
 
     pages = images if images and isinstance(images[0], dict) else pages_from_images(images)
-    output_pdf.parent.mkdir(parents=True, exist_ok=True)
     writer = PdfWriter()
     for page in pages:
         canvas = compose_page(page)
@@ -87,8 +123,12 @@ def build_pdf(images, output_pdf: Path):
             # frame exactly without reencoding or resizing the original asset.
             pdf_page.scale_to(1152, 648)
         canvas.close()
-    with output_pdf.open('wb') as handle:
-        writer.write(handle)
+
+    def _write_pdf(tmp_path: Path) -> None:
+        with tmp_path.open('wb') as handle:
+            writer.write(handle)
+
+    _atomic_write_via_temp(Path(output_pdf), _write_pdf)
 
 
 def parse_args() -> argparse.Namespace:
@@ -98,6 +138,8 @@ def parse_args() -> argparse.Namespace:
     inputs.add_argument('--screenshots-dir', help='Legacy directory input; prefer --page-manifest')
     parser.add_argument('--asset-root', type=Path)
     parser.add_argument('--expected-slide-count', type=int)
+    parser.add_argument('--allow-stale-review-binding', action='store_true',
+                        help='Allow non-matching review_binding composition_sha256 during diagnostic readback')
     parser.add_argument('--output-pptx', required=True)
     parser.add_argument('--output-pdf')
     return parser.parse_args()
@@ -105,10 +147,16 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    staged_pptx = None
+    staged_pdf = None
     try:
         if args.page_manifest:
             manifest = json.loads(args.page_manifest.read_text())
-            pages = load_pages(manifest, args.asset_root or args.page_manifest.resolve().parent)
+            pages = load_pages(
+                manifest,
+                args.asset_root or args.page_manifest.resolve().parent,
+                require_matching_review_binding=not args.allow_stale_review_binding,
+            )
         else:
             if args.asset_root:
                 raise ValueError('--asset-root requires --page-manifest')
@@ -122,19 +170,36 @@ def main() -> None:
             inputs.add(args.page_manifest.resolve())
         if output_pptx in inputs or output_pdf in inputs or output_pdf == output_pptx:
             raise ValueError('Output paths must be distinct from inputs and each other')
-        build_pptx(pages, output_pptx)
-        package_readback = readback_pptx(output_pptx, pages)
+
+        staged_pptx = _stage_temp_artifact(output_pptx)
+        build_pptx(pages, staged_pptx)
+        package_readback = readback_pptx(staged_pptx, pages)
         package_readback['qr_checks'] = []
         for page in pages:
             if any(a['kind'] == 'qr' for a in page['overlays']):
                 with compose_page(page) as composite:
                     package_readback['qr_checks'].extend(scan_qr(composite, page))
         package_readback['qr_check_surface'] = 'composed recipe with package-verified media and geometry'
+
         pdf_readback = None
         if output_pdf:
-            build_pdf(pages, output_pdf)
-            pdf_readback = readback_pdf(output_pdf, len(pages), pages)
+            staged_pdf = _stage_temp_artifact(output_pdf)
+            build_pdf(pages, staged_pdf)
+            pdf_readback = readback_pdf(staged_pdf, len(pages), pages)
+
+        os.replace(staged_pptx, output_pptx)
+        staged_pptx = None
+        if output_pdf and staged_pdf is not None:
+            os.replace(staged_pdf, output_pdf)
+            staged_pdf = None
     except (ValueError, TypeError, KeyError, OSError) as error:
+        for temp_candidate in (staged_pptx, staged_pdf):
+            if temp_candidate is not None:
+                try:
+                    if temp_candidate.exists():
+                        temp_candidate.unlink()
+                except OSError:
+                    pass
         fail(f'Export rejected: {error}')
 
     result = {

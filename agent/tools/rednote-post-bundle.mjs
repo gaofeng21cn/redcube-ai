@@ -6,7 +6,7 @@
  * Matches `rednote-steward/src/lib/package.mjs` and `src/lib/lineage.mjs` 1-to-1 with zero external npm dependencies.
  */
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -31,6 +31,118 @@ export function sha256Hex(input) {
 export async function hashFileSha256(filePath) {
   const bytes = await fsp.readFile(filePath);
   return sha256Hex(bytes);
+}
+
+export function atomicWriteBytesSync(filePath, bytes, mode = 0o644) {
+  const dir = path.dirname(filePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const nonce = randomBytes(4).toString('hex');
+  const tmpPath = path.join(dir, `.${path.basename(filePath)}.tmp-${process.pid}-${Date.now()}-${nonce}`);
+  let fd = null;
+  try {
+    fd = fs.openSync(tmpPath, 'wx', mode);
+    const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes, 'utf8');
+    fs.writeFileSync(fd, buf);
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(tmpPath, filePath);
+  } catch (error) {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // ignore close error
+      }
+    }
+    try {
+      if (fs.existsSync(tmpPath)) {
+        fs.unlinkSync(tmpPath);
+      }
+    } catch {
+      // ignore cleanup error
+    }
+    throw error;
+  }
+}
+
+function isProcessAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error && error.code === 'EPERM';
+  }
+}
+
+export async function withExclusiveLockFile(lockPath, fn, { staleMs = 60_000, timeoutMs = 10_000, pollMs = 25 } = {}) {
+  const dir = path.dirname(lockPath);
+  await fsp.mkdir(dir, { recursive: true });
+  const token = `${process.pid}:${Date.now()}:${randomBytes(4).toString('hex')}`;
+  const deadline = Date.now() + timeoutMs;
+
+  while (true) {
+    try {
+      const fd = fs.openSync(lockPath, 'wx', 0o600);
+      try {
+        const meta = JSON.stringify({ pid: process.pid, token, acquired_at: Date.now() });
+        fs.writeFileSync(fd, meta, 'utf8');
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+      break;
+    } catch (error) {
+      if (!error || error.code !== 'EEXIST') {
+        throw error;
+      }
+      let shouldReclaim = false;
+      try {
+        const raw = fs.readFileSync(lockPath, 'utf8');
+        const parsed = JSON.parse(raw);
+        const ageMs = Date.now() - Number(parsed?.acquired_at ?? 0);
+        if (!isProcessAlive(Number(parsed?.pid)) || ageMs > staleMs) {
+          shouldReclaim = true;
+        }
+      } catch {
+        try {
+          const st = fs.statSync(lockPath);
+          if (Date.now() - st.mtimeMs > staleMs) {
+            shouldReclaim = true;
+          }
+        } catch {
+          // lock disappeared
+        }
+      }
+      if (shouldReclaim) {
+        try {
+          fs.unlinkSync(lockPath);
+          continue;
+        } catch {
+          // raced with another reclaimer
+        }
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(`LOCK_TIMEOUT: timed out acquiring lock ${lockPath}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, pollMs));
+    }
+  }
+
+  try {
+    return await fn();
+  } finally {
+    try {
+      const raw = fs.readFileSync(lockPath, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (parsed?.token === token) {
+        fs.unlinkSync(lockPath);
+      }
+    } catch {
+      // already removed
+    }
+  }
 }
 
 export function detectImageFormat(bytes) {
@@ -162,9 +274,7 @@ function safeAssetStem(name, fallback) {
 
 async function atomicWriteJson(filePath, payload) {
   await fsp.mkdir(path.dirname(filePath), { recursive: true });
-  const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}`;
-  await fsp.writeFile(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
-  await fsp.rename(tmpPath, filePath);
+  atomicWriteBytesSync(filePath, Buffer.from(`${JSON.stringify(payload, null, 2)}\n`, 'utf8'));
 }
 
 /**
@@ -407,176 +517,229 @@ export async function buildRednotePostBundle(options = {}) {
   }
 
   await fsp.mkdir(bundleDir, { recursive: true });
-  const provenanceDir = path.join(bundleDir, 'sources');
+  const lockPath = path.join(bundleDir, '.rednote-bundle.lock');
 
-  // Optional shared HTML or deck source artifact for lineage provenance
-  let stagedDeckSourceRel = null;
-  if (typeof options.sourceHtmlPath === 'string' && options.sourceHtmlPath.trim()) {
-    const srcHtmlAbs = path.resolve(options.sourceHtmlPath.trim());
-    const srcStat = await fsp.stat(srcHtmlAbs);
-    if (!srcStat.isFile() || srcStat.size === 0) {
-      throw new Error(`sourceHtmlPath must be a nonempty file: ${srcHtmlAbs}`);
-    }
-    await fsp.mkdir(provenanceDir, { recursive: true });
-    const stagedName = `source-${safeAssetStem(path.basename(srcHtmlAbs, path.extname(srcHtmlAbs)), 'deck')}${path.extname(srcHtmlAbs) || '.html'}`;
-    const stagedAbs = path.join(provenanceDir, stagedName);
-    if (srcHtmlAbs !== stagedAbs) {
-      await fsp.copyFile(srcHtmlAbs, stagedAbs);
-    }
-    stagedDeckSourceRel = path.posix.join('sources', stagedName);
-  }
-
-  const stagedImageNames = [];
-  const lineageEntries = [];
-
-  for (let i = 0; i < inputImages.length; i += 1) {
-    const entry = typeof inputImages[i] === 'string' ? { path: inputImages[i] } : inputImages[i];
-    const srcImgAbs = path.resolve(requireString(entry?.path, `images[${i}]`));
-    const imgBytes = await fsp.readFile(srcImgAbs);
-    if (imgBytes.length === 0) {
-      throw new Error(`images[${i}] is empty: ${srcImgAbs}`);
-    }
-    const fmt = detectImageFormat(imgBytes.subarray(0, 16));
-    const origExt = path.extname(srcImgAbs).toLowerCase();
-    const canonicalExt = ALLOWED_IMAGE_EXTS.has(origExt)
-      ? origExt
-      : (fmt === 'png' ? '.png' : fmt === 'jpeg' ? '.jpg' : fmt === 'webp' ? '.webp' : '');
-    if (!fmt || !canonicalExt) {
-      throw new Error(`images[${i}] must contain valid PNG, JPEG or WebP bytes: ${srcImgAbs}`);
-    }
-
-    const stem = safeAssetStem(path.basename(srcImgAbs, path.extname(srcImgAbs)), `card-${String(i + 1).padStart(2, '0')}`);
-    const stagedName = `${String(i + 1).padStart(2, '0')}-${stem}${canonicalExt}`;
-    const stagedAbs = path.join(bundleDir, stagedName);
-    if (srcImgAbs !== stagedAbs) {
-      await fsp.writeFile(stagedAbs, imgBytes);
-    }
-    const readbackSha = await hashFileSha256(stagedAbs);
-    const expectedSha = sha256Hex(imgBytes);
-    if (readbackSha !== expectedSha) {
-      throw new Error(`SHA-256 readback mismatch when staging ${stagedName}`);
-    }
-    stagedImageNames.push(stagedName);
-
-    let itemSourceRel = null;
-    let itemPurpose = 'original';
-    if (typeof entry?.sourcePath === 'string' && entry.sourcePath.trim()) {
-      const itemSrcAbs = path.resolve(entry.sourcePath.trim());
-      await fsp.mkdir(provenanceDir, { recursive: true });
-      const srcBase = `${String(i + 1).padStart(2, '0')}-origin-${path.basename(itemSrcAbs)}`;
-      const copiedSrcAbs = path.join(provenanceDir, srcBase);
-      if (itemSrcAbs !== copiedSrcAbs && itemSrcAbs !== stagedAbs) {
-        await fsp.copyFile(itemSrcAbs, copiedSrcAbs);
-        itemSourceRel = path.posix.join('sources', srcBase);
-        itemPurpose = String(entry.purpose ?? 'slide-render').trim();
+  return await withExclusiveLockFile(lockPath, async () => {
+    const receiptPath = path.join(bundleDir, 'slideforge-handoff-receipt.json');
+    const forceRebuild = Boolean(options.force || options.reset);
+    if (fs.existsSync(receiptPath) && !forceRebuild) {
+      let existingReceipt = null;
+      try {
+        existingReceipt = JSON.parse(await fsp.readFile(receiptPath, 'utf8'));
+      } catch {
+        existingReceipt = null;
       }
-    } else if (stagedDeckSourceRel) {
-      itemSourceRel = stagedDeckSourceRel;
-      itemPurpose = String(entry?.purpose ?? 'html-slide-render').trim();
+      if (
+        existingReceipt
+        && (existingReceipt.status === 'enqueued_in_rednote_steward' || existingReceipt.status === 'handoff_in_progress')
+      ) {
+        throw new Error(
+          `TERMINAL_STATE_CONFLICT: bundle at ${bundleDir} is already ${existingReceipt.status}; pass force: true to rebuild`,
+        );
+      }
     }
 
-    if (itemSourceRel) {
-      const sourceSha = await hashFileSha256(path.join(bundleDir, itemSourceRel));
-      lineageEntries.push({
-        source: itemSourceRel,
-        derived: stagedName,
-        sourceSha256: sourceSha,
-        derivedSha256: expectedSha,
-        purpose: itemPurpose,
-        tool: 'opl-slideforge',
-        parameters: {
-          order: i + 1,
-          ...(options.projectId ? { project_id: String(options.projectId) } : {}),
-        },
-      });
+    const provenanceDir = path.join(bundleDir, 'sources');
+    const activeSourceNames = new Set();
+
+    // Optional shared HTML or deck source artifact for lineage provenance
+    let stagedDeckSourceRel = null;
+    if (typeof options.sourceHtmlPath === 'string' && options.sourceHtmlPath.trim()) {
+      const srcHtmlAbs = path.resolve(options.sourceHtmlPath.trim());
+      const srcStat = await fsp.stat(srcHtmlAbs);
+      if (!srcStat.isFile() || srcStat.size === 0) {
+        throw new Error(`sourceHtmlPath must be a nonempty file: ${srcHtmlAbs}`);
+      }
+      const srcHtmlBytes = await fsp.readFile(srcHtmlAbs);
+      const srcHtmlSha = sha256Hex(srcHtmlBytes);
+      if (typeof options.sourceExpectedSha256 === 'string' && options.sourceExpectedSha256.trim()) {
+        const expectedSrcSha = options.sourceExpectedSha256.trim().toLowerCase();
+        if (srcHtmlSha !== expectedSrcSha) {
+          throw new Error(
+            `SOURCE_CAS_CONFLICT: sourceHtmlPath sha256 ${srcHtmlSha} does not match expected ${expectedSrcSha}`,
+          );
+        }
+      }
+      await fsp.mkdir(provenanceDir, { recursive: true });
+      const stagedName = `source-${safeAssetStem(path.basename(srcHtmlAbs, path.extname(srcHtmlAbs)), 'deck')}${path.extname(srcHtmlAbs) || '.html'}`;
+      const stagedAbs = path.join(provenanceDir, stagedName);
+      if (srcHtmlAbs !== stagedAbs) {
+        atomicWriteBytesSync(stagedAbs, srcHtmlBytes);
+      }
+      activeSourceNames.add(stagedName);
+      stagedDeckSourceRel = path.posix.join('sources', stagedName);
+    }
+
+    const stagedImageNames = [];
+    const lineageEntries = [];
+
+    for (let i = 0; i < inputImages.length; i += 1) {
+      const entry = typeof inputImages[i] === 'string' ? { path: inputImages[i] } : inputImages[i];
+      const srcImgAbs = path.resolve(requireString(entry?.path, `images[${i}]`));
+      const imgBytes = await fsp.readFile(srcImgAbs);
+      if (imgBytes.length === 0) {
+        throw new Error(`images[${i}] is empty: ${srcImgAbs}`);
+      }
+      const fmt = detectImageFormat(imgBytes.subarray(0, 16));
+      const origExt = path.extname(srcImgAbs).toLowerCase();
+      const canonicalExt = ALLOWED_IMAGE_EXTS.has(origExt)
+        ? origExt
+        : (fmt === 'png' ? '.png' : fmt === 'jpeg' ? '.jpg' : fmt === 'webp' ? '.webp' : '');
+      if (!fmt || !canonicalExt) {
+        throw new Error(`images[${i}] must contain valid PNG, JPEG or WebP bytes: ${srcImgAbs}`);
+      }
+
+      const stem = safeAssetStem(path.basename(srcImgAbs, path.extname(srcImgAbs)), `card-${String(i + 1).padStart(2, '0')}`);
+      const stagedName = `${String(i + 1).padStart(2, '0')}-${stem}${canonicalExt}`;
+      const stagedAbs = path.join(bundleDir, stagedName);
+      if (srcImgAbs !== stagedAbs) {
+        atomicWriteBytesSync(stagedAbs, imgBytes);
+      }
+      const readbackSha = await hashFileSha256(stagedAbs);
+      const expectedSha = sha256Hex(imgBytes);
+      if (readbackSha !== expectedSha) {
+        throw new Error(`SHA-256 readback mismatch when staging ${stagedName}`);
+      }
+      stagedImageNames.push(stagedName);
+
+      let itemSourceRel = null;
+      let itemPurpose = 'original';
+      if (typeof entry?.sourcePath === 'string' && entry.sourcePath.trim()) {
+        const itemSrcAbs = path.resolve(entry.sourcePath.trim());
+        const itemSrcBytes = await fsp.readFile(itemSrcAbs);
+        await fsp.mkdir(provenanceDir, { recursive: true });
+        const srcBase = `${String(i + 1).padStart(2, '0')}-origin-${path.basename(itemSrcAbs)}`;
+        const copiedSrcAbs = path.join(provenanceDir, srcBase);
+        if (itemSrcAbs !== copiedSrcAbs && itemSrcAbs !== stagedAbs) {
+          atomicWriteBytesSync(copiedSrcAbs, itemSrcBytes);
+          activeSourceNames.add(srcBase);
+          itemSourceRel = path.posix.join('sources', srcBase);
+          itemPurpose = String(entry.purpose ?? 'slide-render').trim();
+        }
+      } else if (stagedDeckSourceRel) {
+        itemSourceRel = stagedDeckSourceRel;
+        itemPurpose = String(entry?.purpose ?? 'html-slide-render').trim();
+      }
+
+      if (itemSourceRel) {
+        const sourceSha = await hashFileSha256(path.join(bundleDir, itemSourceRel));
+        lineageEntries.push({
+          source: itemSourceRel,
+          derived: stagedName,
+          sourceSha256: sourceSha,
+          derivedSha256: expectedSha,
+          purpose: itemPurpose,
+          tool: 'opl-slideforge',
+          parameters: {
+            order: i + 1,
+            ...(options.projectId ? { project_id: String(options.projectId) } : {}),
+          },
+        });
+      } else {
+        lineageEntries.push({
+          source: stagedName,
+          derived: stagedName,
+          sourceSha256: expectedSha,
+          derivedSha256: expectedSha,
+          purpose: 'original',
+          tool: 'opl-slideforge',
+          parameters: { order: i + 1 },
+        });
+      }
+    }
+
+    // Prune stale image artifacts & stale provenance sources from prior builds in the same bundleDir
+    const activeImageSet = new Set(stagedImageNames);
+    for (const dirent of await fsp.readdir(bundleDir, { withFileTypes: true })) {
+      if (!dirent.isFile()) continue;
+      const ext = path.extname(dirent.name).toLowerCase();
+      if (ALLOWED_IMAGE_EXTS.has(ext) && !activeImageSet.has(dirent.name)) {
+        await fsp.unlink(path.join(bundleDir, dirent.name));
+      }
+    }
+    if (fs.existsSync(provenanceDir)) {
+      for (const dirent of await fsp.readdir(provenanceDir, { withFileTypes: true })) {
+        if (dirent.isFile() && !activeSourceNames.has(dirent.name)) {
+          await fsp.unlink(path.join(provenanceDir, dirent.name));
+        }
+      }
+    }
+
+    const lineagePath = path.join(bundleDir, 'media-lineage.json');
+    await atomicWriteJson(lineagePath, {
+      schemaVersion: 1,
+      entries: lineageEntries,
+    });
+
+    const postManifest = {
+      schemaVersion: 1,
+      platform: 'xiaohongshu',
+      account,
+      kind,
+      title,
+      body,
+      topics,
+      images: stagedImageNames,
+      mediaLineage: 'media-lineage.json',
+    };
+    if (kind === 'edit' && options.sourceNoteId) {
+      postManifest.sourceNoteId = validateNoteId(options.sourceNoteId, 'sourceNoteId');
+    }
+    if (options.replacesNoteId) {
+      postManifest.replacesNoteId = validateNoteId(options.replacesNoteId, 'replacesNoteId');
+    }
+    if (options.seriesId != null && String(options.seriesId).trim()) {
+      postManifest.seriesId = requireString(options.seriesId, 'seriesId');
+    }
+    if (options.episode != null) {
+      postManifest.episode = options.episode;
+    }
+    if (options.contentType != null && String(options.contentType).trim()) {
+      postManifest.contentType = requireString(options.contentType, 'contentType', { max: 80 });
     } else {
-      lineageEntries.push({
-        source: stagedName,
-        derived: stagedName,
-        sourceSha256: expectedSha,
-        derivedSha256: expectedSha,
-        purpose: 'original',
-        tool: 'opl-slideforge',
-        parameters: { order: i + 1 },
-      });
+      postManifest.contentType = 'slideforge-visual-note';
     }
-  }
+    if (options.declarations && typeof options.declarations === 'object') {
+      postManifest.declarations = options.declarations;
+    }
+    if (options.publishAt) {
+      postManifest.publishAt = new Date(options.publishAt).toISOString();
+    }
+    if (options.notes) {
+      postManifest.notes = String(options.notes).trim();
+    }
 
-  const lineagePath = path.join(bundleDir, 'media-lineage.json');
-  await atomicWriteJson(lineagePath, {
-    schemaVersion: 1,
-    entries: lineageEntries,
+    const manifestPath = path.join(bundleDir, 'post.json');
+    await atomicWriteJson(manifestPath, postManifest);
+
+    // Run full structural + SHA-256 readback inspection before issuing receipt
+    const inspected = await inspectRednotePostBundle(bundleDir);
+    const receipt = {
+      surface_kind: REDNOTE_HANDOFF_SCHEMA,
+      status: 'bundle_ready',
+      created_at: new Date().toISOString(),
+      bundle_dir: bundleDir,
+      manifest_path: manifestPath,
+      lineage_path: lineagePath,
+      fingerprint: inspected.fingerprint,
+      account: inspected.account,
+      kind: inspected.kind,
+      title: inspected.title,
+      image_count: inspected.imageCount,
+      images: inspected.images.map((img) => ({
+        order: img.order,
+        name: img.name,
+        format: img.format,
+        bytes: img.bytes,
+        sha256: img.sha256,
+      })),
+      warnings: inspected.warnings,
+      handoff_target: 'rednote-steward',
+      handoff_cli: ['xhs-ops', 'prepare', bundleDir],
+    };
+    await atomicWriteJson(receiptPath, receipt);
+    return { inspected, receipt, receiptPath };
   });
-
-  const postManifest = {
-    schemaVersion: 1,
-    platform: 'xiaohongshu',
-    account,
-    kind,
-    title,
-    body,
-    topics,
-    images: stagedImageNames,
-    mediaLineage: 'media-lineage.json',
-  };
-  if (kind === 'edit' && options.sourceNoteId) {
-    postManifest.sourceNoteId = validateNoteId(options.sourceNoteId, 'sourceNoteId');
-  }
-  if (options.replacesNoteId) {
-    postManifest.replacesNoteId = validateNoteId(options.replacesNoteId, 'replacesNoteId');
-  }
-  if (options.seriesId != null && String(options.seriesId).trim()) {
-    postManifest.seriesId = requireString(options.seriesId, 'seriesId');
-  }
-  if (options.episode != null) {
-    postManifest.episode = options.episode;
-  }
-  if (options.contentType != null && String(options.contentType).trim()) {
-    postManifest.contentType = requireString(options.contentType, 'contentType', { max: 80 });
-  } else {
-    postManifest.contentType = 'slideforge-visual-note';
-  }
-  if (options.declarations && typeof options.declarations === 'object') {
-    postManifest.declarations = options.declarations;
-  }
-  if (options.publishAt) {
-    postManifest.publishAt = new Date(options.publishAt).toISOString();
-  }
-  if (options.notes) {
-    postManifest.notes = String(options.notes).trim();
-  }
-
-  const manifestPath = path.join(bundleDir, 'post.json');
-  await atomicWriteJson(manifestPath, postManifest);
-
-  // Run full structural + SHA-256 readback inspection before issuing receipt
-  const inspected = await inspectRednotePostBundle(bundleDir);
-  const receiptPath = path.join(bundleDir, 'slideforge-handoff-receipt.json');
-  const receipt = {
-    surface_kind: REDNOTE_HANDOFF_SCHEMA,
-    status: 'bundle_ready',
-    created_at: new Date().toISOString(),
-    bundle_dir: bundleDir,
-    manifest_path: manifestPath,
-    lineage_path: lineagePath,
-    fingerprint: inspected.fingerprint,
-    account: inspected.account,
-    kind: inspected.kind,
-    title: inspected.title,
-    image_count: inspected.imageCount,
-    images: inspected.images.map((img) => ({
-      order: img.order,
-      name: img.name,
-      format: img.format,
-      bytes: img.bytes,
-      sha256: img.sha256,
-    })),
-    warnings: inspected.warnings,
-    handoff_target: 'rednote-steward',
-    handoff_cli: ['xhs-ops', 'prepare', bundleDir],
-  };
-  await atomicWriteJson(receiptPath, receipt);
-  return { inspected, receipt, receiptPath };
 }
 
 export function resolveXhsOpsCommand(explicitBin) {
@@ -603,70 +766,118 @@ export function resolveXhsOpsCommand(explicitBin) {
 /**
  * Validate and optionally enqueue (`enqueue: true`) a materialized `post.json` bundle in `rednote-steward`.
  */
-export async function handoffToRednoteSteward(bundleDir, { enqueue = false, xhsOpsBin, runner = spawnSync } = {}) {
+export async function handoffToRednoteSteward(
+  bundleDir,
+  { enqueue = false, force = false, reset = false, xhsOpsBin, runner = spawnSync } = {},
+) {
   const inspected = await inspectRednotePostBundle(bundleDir);
-  const receiptPath = path.join(inspected.packageDir, 'slideforge-handoff-receipt.json');
-  const baseReceipt = fs.existsSync(receiptPath)
-    ? JSON.parse(await fsp.readFile(receiptPath, 'utf8'))
-    : {
-        surface_kind: REDNOTE_HANDOFF_SCHEMA,
-        bundle_dir: inspected.packageDir,
-        manifest_path: inspected.manifestPath,
-        fingerprint: inspected.fingerprint,
-      };
+  const lockPath = path.join(inspected.packageDir, '.rednote-bundle.lock');
 
-  if (!enqueue) {
+  return await withExclusiveLockFile(lockPath, async () => {
+    const receiptPath = path.join(inspected.packageDir, 'slideforge-handoff-receipt.json');
+    const baseReceipt = fs.existsSync(receiptPath)
+      ? JSON.parse(await fsp.readFile(receiptPath, 'utf8'))
+      : {
+          surface_kind: REDNOTE_HANDOFF_SCHEMA,
+          status: 'bundle_ready',
+          bundle_dir: inspected.packageDir,
+          manifest_path: inspected.manifestPath,
+          fingerprint: inspected.fingerprint,
+        };
+
+    if (!enqueue) {
+      return {
+        ok: true,
+        enqueued: false,
+        fingerprint: inspected.fingerprint,
+        manifest_path: inspected.manifestPath,
+        bundle_dir: inspected.packageDir,
+        warnings: inspected.warnings,
+        next_command: `xhs-ops prepare ${inspected.packageDir}`,
+      };
+    }
+
+    if (baseReceipt.status === 'enqueued_in_rednote_steward' && !force && !reset) {
+      throw new Error(
+        `TERMINAL_STATE_CONFLICT: bundle at ${inspected.packageDir} is already enqueued_in_rednote_steward; pass force: true to re-enqueue`,
+      );
+    }
+
+    const resolved = resolveXhsOpsCommand(xhsOpsBin);
+    if (!resolved) {
+      throw new Error('rednote-steward CLI (xhs-ops) is not installed on this host; bundle is ready on disk for manual xhs-ops prepare.');
+    }
+
+    const handoffStartedAt = new Date().toISOString();
+    await atomicWriteJson(receiptPath, {
+      ...baseReceipt,
+      fingerprint: inspected.fingerprint,
+      status: 'handoff_in_progress',
+      handoff_started_at: handoffStartedAt,
+    });
+
+    const subcommand = 'prepare';
+    let proc;
+    try {
+      proc = runner(resolved.command, [...resolved.args, subcommand, inspected.packageDir, '--json'], {
+        encoding: 'utf8',
+        timeout: 30000,
+      });
+    } catch (runnerError) {
+      await atomicWriteJson(receiptPath, {
+        ...baseReceipt,
+        fingerprint: inspected.fingerprint,
+        status: 'handoff_failed',
+        handoff_started_at: handoffStartedAt,
+        failed_at: new Date().toISOString(),
+        last_error: String(runnerError?.message ?? runnerError),
+      });
+      throw runnerError;
+    }
+
+    if (proc.status !== 0) {
+      const errText = (proc.stderr || proc.stdout || 'xhs-ops prepare failed').trim().split('\n')[0];
+      await atomicWriteJson(receiptPath, {
+        ...baseReceipt,
+        fingerprint: inspected.fingerprint,
+        status: 'handoff_failed',
+        handoff_started_at: handoffStartedAt,
+        failed_at: new Date().toISOString(),
+        last_error: errText,
+      });
+      throw new Error(`rednote-steward prepare rejected bundle: ${errText}`);
+    }
+
+    let queueResult = {};
+    try {
+      queueResult = JSON.parse(proc.stdout);
+    } catch {
+      queueResult = { raw_output: String(proc.stdout ?? '').trim() };
+    }
+
+    const updatedReceipt = {
+      ...baseReceipt,
+      fingerprint: inspected.fingerprint,
+      status: 'enqueued_in_rednote_steward',
+      handoff_started_at: handoffStartedAt,
+      enqueued_at: new Date().toISOString(),
+      last_error: null,
+      rednote_steward_task: queueResult,
+    };
+    await atomicWriteJson(receiptPath, updatedReceipt);
     return {
       ok: true,
-      enqueued: false,
+      enqueued: true,
       fingerprint: inspected.fingerprint,
       manifest_path: inspected.manifestPath,
       bundle_dir: inspected.packageDir,
-      warnings: inspected.warnings,
-      next_command: `xhs-ops prepare ${inspected.packageDir}`,
+      rednote_steward_task: queueResult,
     };
-  }
-
-  const resolved = resolveXhsOpsCommand(xhsOpsBin);
-  if (!resolved) {
-    throw new Error('rednote-steward CLI (xhs-ops) is not installed on this host; bundle is ready on disk for manual xhs-ops prepare.');
-  }
-
-  const subcommand = 'prepare';
-  const proc = runner(resolved.command, [...resolved.args, subcommand, inspected.packageDir, '--json'], {
-    encoding: 'utf8',
-    timeout: 30000,
   });
-  if (proc.status !== 0) {
-    const errText = (proc.stderr || proc.stdout || 'xhs-ops prepare failed').trim().split('\n')[0];
-    throw new Error(`rednote-steward prepare rejected bundle: ${errText}`);
-  }
-  let queueResult = {};
-  try {
-    queueResult = JSON.parse(proc.stdout);
-  } catch {
-    queueResult = { raw_output: String(proc.stdout ?? '').trim() };
-  }
-
-  const updatedReceipt = {
-    ...baseReceipt,
-    status: 'enqueued_in_rednote_steward',
-    enqueued_at: new Date().toISOString(),
-    rednote_steward_task: queueResult,
-  };
-  await atomicWriteJson(receiptPath, updatedReceipt);
-  return {
-    ok: true,
-    enqueued: true,
-    fingerprint: inspected.fingerprint,
-    manifest_path: inspected.manifestPath,
-    bundle_dir: inspected.packageDir,
-    rednote_steward_task: queueResult,
-  };
 }
 
 function parseCliArgs(argv) {
-  const args = { images: [], topics: [], enqueue: false, json: false };
+  const args = { images: [], topics: [], enqueue: false, json: false, force: false };
   let idx = 0;
   if (argv[0] && !argv[0].startsWith('--')) {
     args.mode = argv[0];
@@ -678,6 +889,9 @@ function parseCliArgs(argv) {
     const tok = argv[idx];
     if (tok === '--enqueue') {
       args.enqueue = true;
+      idx += 1;
+    } else if (tok === '--force') {
+      args.force = true;
       idx += 1;
     } else if (tok === '--json') {
       args.json = true;
@@ -724,6 +938,7 @@ async function main() {
   const { receipt } = await buildRednotePostBundle(options);
   const handoff = await handoffToRednoteSteward(receipt.bundle_dir, {
     enqueue: Boolean(options.enqueue),
+    force: Boolean(options.force),
     xhsOpsBin: options.xhsOpsBin,
   });
   process.stdout.write(`${JSON.stringify({ receipt, handoff }, null, 2)}\n`);

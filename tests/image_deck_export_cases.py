@@ -238,6 +238,38 @@ class ImageDeckExport(unittest.TestCase):
         self.assertFalse(self.pptx.exists())
         self.assertFalse(self.pdf.exists())
 
+    def test_sm058a_strict_stale_review_binding_rejection_and_atomic_publish_preservation(self):
+        pages = self.pages()
+        for row, page in zip(self.manifest['pages'], pages):
+            row['review_binding'] = {
+                'review_ref': 'approved-review-v1',
+                'composition_sha256': page['composition_sha256'],
+            }
+        # Mutate composition so review_binding becomes stale
+        self.manifest['pages'][0]['notes'] += ' Drifted notes without re-review.'
+        with self.assertRaisesRegex(ValueError, 'Stale review_binding composition_sha256'):
+            load_pages(self.manifest, self.root, require_matching_review_binding=True)
+
+        # Pre-populate existing good PPTX/PDF artifacts and ensure rejected CLI export never clobbers them
+        sentinel_pptx = b'EXISTING_VALID_PPTX_BYTES'
+        sentinel_pdf = b'EXISTING_VALID_PDF_BYTES'
+        self.pptx.write_bytes(sentinel_pptx)
+        self.pdf.write_bytes(sentinel_pdf)
+
+        manifest = self.root / 'stale-review-pages.json'
+        manifest.write_text(json.dumps(self.manifest))
+        command = [
+            sys.executable, '-m', 'redcube_ai.native_helpers.ppt_deck.export',
+            '--page-manifest', str(manifest),
+            '--output-pptx', str(self.pptx),
+            '--output-pdf', str(self.pdf),
+        ]
+        run = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn('Stale review_binding composition_sha256', run.stderr)
+        self.assertEqual(self.pptx.read_bytes(), sentinel_pptx)
+        self.assertEqual(self.pdf.read_bytes(), sentinel_pdf)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

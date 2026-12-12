@@ -13,6 +13,7 @@
  *   - `rednote_export_post_bundle`: packages accepted visuals into a `rednote-steward` `post.json` bundle
  */
 import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -20,9 +21,11 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
+  atomicWriteBytesSync,
   buildRednotePostBundle,
   handoffToRednoteSteward,
   sha256Hex,
+  withExclusiveLockFile,
 } from './rednote-post-bundle.mjs';
 
 export const SLIDE_EDITOR_URI = 'ui://rca/slide-editor.html';
@@ -32,6 +35,57 @@ const SERVER_INFO = { name: 'rca-slide-editor', version: '0.3.19' };
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const EDITOR_HTML_PATH = path.join(REPO_ROOT, 'apps', 'slide-editor', 'slide-editor.html');
+
+const inProcessDirQueues = new Map();
+
+async function withDirectorySaveLock(dirPath, fn) {
+  const key = path.resolve(dirPath);
+  const previous = inProcessDirQueues.get(key) ?? Promise.resolve();
+  let releaseNext;
+  const current = new Promise((resolve) => {
+    releaseNext = resolve;
+  });
+  const chained = previous.then(() => current, () => current);
+  inProcessDirQueues.set(key, chained);
+
+  await previous.catch(() => {});
+  try {
+    const lockPath = path.join(key, '.slide-edit.lock');
+    return await withExclusiveLockFile(lockPath, fn);
+  } finally {
+    releaseNext();
+    if (inProcessDirQueues.get(key) === chained) {
+      inProcessDirQueues.delete(key);
+    }
+  }
+}
+
+export function extractSlideDigests(html) {
+  const source = String(html ?? '');
+  const sectionMatches = [...source.matchAll(/<section\b[^>]*>[\s\S]*?<\/section>/gi)];
+  const blocks = sectionMatches.length > 0
+    ? sectionMatches.map((m) => m[0])
+    : [...source.matchAll(/<div\b[^>]*class=["'][^"']*\bslide\b[^"']*["'][^>]*>[\s\S]*?<\/div>/gi)].map((m) => m[0]);
+
+  if (blocks.length === 0) {
+    return [
+      {
+        index: 1,
+        slide_id: 'slide-1',
+        sha256: sha256Hex(Buffer.from(source, 'utf8')),
+      },
+    ];
+  }
+
+  return blocks.map((block, idx) => {
+    const idMatch = block.match(/\b(?:data-slide-id|id)=["']([^"']+)["']/i);
+    return {
+      index: idx + 1,
+      slide_id: idMatch ? idMatch[1] : `slide-${idx + 1}`,
+      sha256: sha256Hex(Buffer.from(block, 'utf8')),
+    };
+  });
+}
 
 function hasTraversalSegment(rawPath) {
   return String(rawPath).split(/[\\/]+/).includes('..');
@@ -241,6 +295,10 @@ const TOOL_DEFINITIONS = [
         workspace_root: { type: 'string' },
         html_path: { type: 'string' },
         html: { type: 'string' },
+        expected_sha256: {
+          type: 'string',
+          description: '可选：乐观并发控制基线 SHA-256；若磁盘现存 HTML 与该摘要不一致则拒绝覆盖',
+        },
       },
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -277,10 +335,12 @@ const TOOL_DEFINITIONS = [
         topics: { type: 'array', items: { type: 'string' } },
         images: { type: 'array', items: { type: 'string' } },
         source_html_path: { type: 'string' },
+        source_expected_sha256: { type: 'string' },
         series_id: { type: 'string' },
         episode: { type: 'integer' },
         content_type: { type: 'string' },
         enqueue: { type: 'boolean' },
+        force: { type: 'boolean' },
       },
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -348,6 +408,7 @@ export function createSlideEditorMcpDispatcher({ defaultWorkspaceRoot = null, en
           html_path: rel,
           sha256: sha256Hex(Buffer.from(html, 'utf8')),
           bytes: Buffer.byteLength(html, 'utf8'),
+          slides: extractSlideDigests(html),
           html,
           html_files: htmlFiles,
           available_images: imageFiles,
@@ -365,34 +426,101 @@ export function createSlideEditorMcpDispatcher({ defaultWorkspaceRoot = null, en
           mustExist: false,
           allowedExtensions: new Set(['.html', '.htm']),
         });
-        await fsp.mkdir(path.dirname(targetAbs), { recursive: true });
-        const bytes = Buffer.from(args.html, 'utf8');
-        const expectedSha = sha256Hex(bytes);
-        const tmpAbs = `${targetAbs}.tmp-${process.pid}-${Date.now()}`;
-        await fsp.writeFile(tmpAbs, bytes);
-        await fsp.rename(tmpAbs, targetAbs);
+        const targetDir = path.dirname(targetAbs);
+        await fsp.mkdir(targetDir, { recursive: true });
 
-        const readbackSha = sha256Hex(await fsp.readFile(targetAbs));
-        if (readbackSha !== expectedSha) {
-          throw new Error('SHA-256 readback verification failed after saving HTML.');
-        }
-        const rel = path.relative(wsRoot, targetAbs).split(path.sep).join('/');
-        const receiptAbs = path.join(path.dirname(targetAbs), '.slide-edit-receipt.json');
-        const receipt = {
-          surface_kind: 'opl_slideforge_html_edit_receipt.v1',
-          edited_at: new Date().toISOString(),
-          html_path: rel,
-          sha256: readbackSha,
-          bytes: bytes.length,
-        };
-        await fsp.writeFile(receiptAbs, `${JSON.stringify(receipt, null, 2)}\n`, 'utf8');
-        return formatToolSuccess({
-          ok: true,
-          workspace_root: wsRoot,
-          html_path: rel,
-          sha256: readbackSha,
-          bytes: bytes.length,
-          receipt_path: path.relative(wsRoot, receiptAbs).split(path.sep).join('/'),
+        return await withDirectorySaveLock(targetDir, async () => {
+          const rel = path.relative(wsRoot, targetAbs).split(path.sep).join('/');
+          if (fs.existsSync(targetAbs) && fs.lstatSync(targetAbs).isSymbolicLink()) {
+            throw new Error('Refusing to overwrite symbolic link target.');
+          }
+          const currentSha = fs.existsSync(targetAbs)
+            ? sha256Hex(fs.readFileSync(targetAbs))
+            : null;
+
+          if (typeof args.expected_sha256 === 'string' && args.expected_sha256.trim()) {
+            const expectedBaseline = args.expected_sha256.trim().toLowerCase();
+            if (currentSha !== expectedBaseline) {
+              throw new Error(
+                `CAS_CONFLICT: expected_sha256 ${expectedBaseline} does not match current ${currentSha ?? '(missing)'} for ${rel}`,
+              );
+            }
+          }
+
+          const bytes = Buffer.from(args.html, 'utf8');
+          const expectedSha = sha256Hex(bytes);
+          atomicWriteBytesSync(targetAbs, bytes);
+
+          const readbackSha = sha256Hex(await fsp.readFile(targetAbs));
+          if (readbackSha !== expectedSha) {
+            throw new Error('SHA-256 readback verification failed after saving HTML.');
+          }
+
+          const receiptAbs = path.join(targetDir, '.slide-edit-receipt.json');
+          let existingFiles = {};
+          if (fs.existsSync(receiptAbs)) {
+            try {
+              const parsed = JSON.parse(fs.readFileSync(receiptAbs, 'utf8'));
+              if (parsed && typeof parsed === 'object') {
+                if (parsed.files && typeof parsed.files === 'object' && !Array.isArray(parsed.files)) {
+                  existingFiles = { ...parsed.files };
+                } else if (typeof parsed.html_path === 'string' && typeof parsed.sha256 === 'string') {
+                  existingFiles[parsed.html_path] = {
+                    html_path: parsed.html_path,
+                    sha256: parsed.sha256,
+                    bytes: parsed.bytes ?? 0,
+                    edited_at: parsed.edited_at ?? null,
+                    revision: parsed.revision ?? 1,
+                  };
+                }
+              }
+            } catch {
+              existingFiles = {};
+            }
+          }
+
+          const prevEntry = existingFiles[rel];
+          const nextRevision = (Number.isInteger(prevEntry?.revision) ? prevEntry.revision : 0) + 1;
+          const nowIso = new Date().toISOString();
+          const slides = extractSlideDigests(args.html);
+          const fileEntry = {
+            html_path: rel,
+            sha256: readbackSha,
+            previous_sha256: currentSha,
+            revision: nextRevision,
+            bytes: bytes.length,
+            edited_at: nowIso,
+            slides,
+          };
+          const mergedFiles = {
+            ...existingFiles,
+            [rel]: fileEntry,
+          };
+
+          const receipt = {
+            surface_kind: 'opl_slideforge_html_edit_receipt.v1',
+            edited_at: nowIso,
+            html_path: rel,
+            sha256: readbackSha,
+            previous_sha256: currentSha,
+            revision: nextRevision,
+            bytes: bytes.length,
+            slides,
+            files: mergedFiles,
+          };
+          atomicWriteBytesSync(receiptAbs, Buffer.from(`${JSON.stringify(receipt, null, 2)}\n`, 'utf8'));
+
+          return formatToolSuccess({
+            ok: true,
+            workspace_root: wsRoot,
+            html_path: rel,
+            sha256: readbackSha,
+            previous_sha256: currentSha,
+            revision: nextRevision,
+            bytes: bytes.length,
+            slides,
+            receipt_path: path.relative(wsRoot, receiptAbs).split(path.sep).join('/'),
+          });
         });
       }
 
@@ -445,12 +573,15 @@ export function createSlideEditorMcpDispatcher({ defaultWorkspaceRoot = null, en
           topics: args.topics,
           images: imageInputs,
           sourceHtmlPath: sourceHtmlAbs,
+          sourceExpectedSha256: args.source_expected_sha256,
           seriesId: args.series_id,
           episode: args.episode,
           contentType: args.content_type,
+          force: Boolean(args.force),
         });
         const handoff = await handoffToRednoteSteward(bundleTarget, {
           enqueue: Boolean(args.enqueue),
+          force: Boolean(args.force),
         });
         return formatToolSuccess({
           ...handoff,

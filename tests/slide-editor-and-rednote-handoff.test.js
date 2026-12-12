@@ -256,3 +256,145 @@ test('rednote-post-bundle matches rednote-steward fingerprint 1-to-1 and support
   assert.equal(fakeCalls.length, 1);
   assert.deepEqual(fakeCalls[0].args, ['prepare', bundleDir, '--json']);
 });
+
+test('SM-058a: slide_editor_save enforces expected_sha256 CAS, preserves multi-file/per-slide receipts, and serializes concurrent saves', async () => {
+  const ws = mkUserScopedTestWorkspace('slideforge-sm058a-cas-');
+  mkdirSync(path.join(ws, 'deck'), { recursive: true });
+  const dispatcher = createSlideEditorMcpDispatcher({
+    defaultWorkspaceRoot: ws,
+    env: { ...process.env, OPL_PROFILE_WORKSPACE: ws },
+  });
+
+  const slideA1 = '<!doctype html><html><body><section id="s1"><h1>A1</h1></section><section id="s2"><h1>A2</h1></section></body></html>';
+  const slideB1 = '<!doctype html><html><body><section id="b1"><h1>B1</h1></section></body></html>';
+
+  const [saveA, saveB] = await Promise.all([
+    dispatcher.callTool('slide_editor_save', { html_path: 'deck/a.html', html: slideA1 }),
+    dispatcher.callTool('slide_editor_save', { html_path: 'deck/b.html', html: slideB1 }),
+  ]);
+  assert.equal(saveA.isError, undefined);
+  assert.equal(saveB.isError, undefined);
+
+  const receiptPath = path.join(ws, 'deck', '.slide-edit-receipt.json');
+  const receipt1 = JSON.parse(readFileSync(receiptPath, 'utf8'));
+  assert.ok(receipt1.files['deck/a.html'], 'Expected deck/a.html entry preserved in multi-file receipt');
+  assert.ok(receipt1.files['deck/b.html'], 'Expected deck/b.html entry preserved in multi-file receipt');
+  assert.equal(receipt1.files['deck/a.html'].slides.length, 2);
+  assert.equal(receipt1.files['deck/b.html'].slides.length, 1);
+
+  // Stale expected_sha256 must fail with CAS_CONFLICT without overwriting file
+  const staleRes = await dispatcher.callTool('slide_editor_save', {
+    html_path: 'deck/a.html',
+    html: slideA1.replace('A1', 'OVERWRITTEN'),
+    expected_sha256: '0'.repeat(64),
+  });
+  assert.equal(staleRes.isError, true);
+  assert.match(staleRes.structuredContent.error, /CAS_CONFLICT/);
+  assert.equal(readFileSync(path.join(ws, 'deck', 'a.html'), 'utf8'), slideA1);
+
+  // Matching expected_sha256 advances revision cleanly
+  const slideA2 = slideA1.replace('A1', 'A1-Updated');
+  const validCas = await dispatcher.callTool('slide_editor_save', {
+    html_path: 'deck/a.html',
+    html: slideA2,
+    expected_sha256: saveA.structuredContent.sha256,
+  });
+  assert.equal(validCas.isError, undefined);
+  assert.equal(validCas.structuredContent.revision, 2);
+});
+
+test('SM-058a: rednote bundle prunes stale assets, writes two-phase handoff receipts, and enforces terminal monotonicity', async () => {
+  const ws = mkUserScopedTestWorkspace('slideforge-sm058a-bundle-');
+  const srcHtml = path.join(ws, 'source.html');
+  const card1 = path.join(ws, 'card-a.png');
+  const card2 = path.join(ws, 'card-b.png');
+  writeFileSync(srcHtml, '<!doctype html><html><body><h1>V1</h1></body></html>', 'utf8');
+  writeFileSync(card1, ONE_BY_ONE_PNG);
+  writeFileSync(card2, ONE_BY_ONE_PNG_ALT);
+
+  const bundleDir = path.join(ws, 'xhs-pkg');
+  await buildRednotePostBundle({
+    bundleDir,
+    account: 'opl_lab',
+    title: '第一版两张图',
+    body: '第一版正文 #科普',
+    images: [card1, card2],
+    sourceHtmlPath: srcHtml,
+  });
+  assert.equal(existsSync(path.join(bundleDir, '02-card-b.png')), true);
+  assert.equal(existsSync(path.join(bundleDir, 'sources', 'source-source.html')), true);
+
+  // Source HTML CAS mismatch rejected
+  await assert.rejects(
+    () => buildRednotePostBundle({
+      bundleDir,
+      account: 'opl_lab',
+      title: 'CAS校验失败',
+      body: '正文 #科普',
+      images: [card1],
+      sourceHtmlPath: srcHtml,
+      sourceExpectedSha256: 'f'.repeat(64),
+    }),
+    /SOURCE_CAS_CONFLICT/,
+  );
+
+  // Rebuild with 1 image and no sourceHtmlPath must prune stale 02-card-b.png and stale sources/source-source.html
+  await buildRednotePostBundle({
+    bundleDir,
+    account: 'opl_lab',
+    title: '第二版单张图',
+    body: '第二版正文 #科普',
+    images: [card1],
+  });
+  assert.equal(existsSync(path.join(bundleDir, '01-card-a.png')), true);
+  assert.equal(existsSync(path.join(bundleDir, '02-card-b.png')), false);
+  assert.equal(existsSync(path.join(bundleDir, 'sources', 'source-source.html')), false);
+
+  // Failed handoff records handoff_failed after pre-writing handoff_in_progress
+  const fakeXhsBin = path.join(ws, 'fake-xhs-ops');
+  writeFileSync(fakeXhsBin, '#!/usr/bin/env sh\nexit 0\n', { mode: 0o755 });
+  const receiptPath = path.join(bundleDir, 'slideforge-handoff-receipt.json');
+  let observedDuringRunner = null;
+
+  await assert.rejects(
+    () => handoffToRednoteSteward(bundleDir, {
+      enqueue: true,
+      xhsOpsBin: fakeXhsBin,
+      runner: () => {
+        observedDuringRunner = JSON.parse(readFileSync(receiptPath, 'utf8')).status;
+        return { status: 1, stdout: '', stderr: 'simulated queue rejection' };
+      },
+    }),
+    /simulated queue rejection/,
+  );
+  assert.equal(observedDuringRunner, 'handoff_in_progress');
+  assert.equal(JSON.parse(readFileSync(receiptPath, 'utf8')).status, 'handoff_failed');
+
+  // Retry succeeds and transitions to terminal enqueued_in_rednote_steward
+  await handoffToRednoteSteward(bundleDir, {
+    enqueue: true,
+    xhsOpsBin: fakeXhsBin,
+    runner: () => ({ status: 0, stdout: JSON.stringify({ taskId: 'task-002' }), stderr: '' }),
+  });
+  assert.equal(JSON.parse(readFileSync(receiptPath, 'utf8')).status, 'enqueued_in_rednote_steward');
+
+  // Terminal monotonicity: duplicate enqueue and silent rebuild without force are both rejected
+  await assert.rejects(
+    () => handoffToRednoteSteward(bundleDir, {
+      enqueue: true,
+      xhsOpsBin: fakeXhsBin,
+      runner: () => ({ status: 0, stdout: '{}', stderr: '' }),
+    }),
+    /TERMINAL_STATE_CONFLICT/,
+  );
+  await assert.rejects(
+    () => buildRednotePostBundle({
+      bundleDir,
+      account: 'opl_lab',
+      title: '试图覆盖已入队包',
+      body: '正文 #科普',
+      images: [card1],
+    }),
+    /TERMINAL_STATE_CONFLICT/,
+  );
+});

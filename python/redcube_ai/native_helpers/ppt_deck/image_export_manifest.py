@@ -91,7 +91,7 @@ def composition_hash(page):
     })
 
 
-def load_pages(manifest, root):
+def load_pages(manifest, root, *, require_matching_review_binding: bool = False):
     if not isinstance(manifest, dict):
         raise ValueError('Export manifest must be an object')
     if manifest.get('schema_version') != SCHEMA:
@@ -101,6 +101,7 @@ def load_pages(manifest, root):
     if (not isinstance(rows, list) or not rows or isinstance(expected, bool)
             or not isinstance(expected, int) or expected != len(rows)):
         raise ValueError('expected_slide_count must match the nonempty explicit pages list')
+    strict_binding = bool(require_matching_review_binding or manifest.get('require_matching_review_binding') is True)
     pages, ids = [], set()
     root = Path(root).resolve()
     for row in rows:
@@ -137,7 +138,12 @@ def load_pages(manifest, root):
             if not isinstance(binding, dict):
                 raise ValueError('review_binding must be an object')
             text(binding.get('review_ref'), 'review_ref')
-            text(binding.get('composition_sha256'), 'review composition_sha256')
+            bound_sha = text(binding.get('composition_sha256'), 'review composition_sha256')
+            if (strict_binding or binding.get('strict') is True) and bound_sha != page['composition_sha256']:
+                raise ValueError(
+                    f"Stale review_binding composition_sha256 for {slide_id}: "
+                    f"bound {bound_sha} != actual {page['composition_sha256']}"
+                )
         pages.append(page)
     return pages
 
